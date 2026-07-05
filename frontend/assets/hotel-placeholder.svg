@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600" role="img" aria-label="Hotel image placeholder">
+  <rect width="900" height="600" fill="#eaf2fb"/>
+  <rect x="96" y="180" width="708" height="330" rx="8" fill="#ffffff"/>
+  <rect x="146" y="132" width="608" height="84" rx="8" fill="#0b66d8"/>
+  <rect x="182" y="260" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="316" y="260" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="450" y="260" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="584" y="260" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="182" y="390" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="316" y="390" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="450" y="390" width="92" height="92" rx="8" fill="#dce8f6"/>
+  <rect x="584" y="390" width="132" height="120" rx="8" fill="#ff7a1a"/>
+  <text x="450" y="176" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="700">StayNest</text>
+</svg>

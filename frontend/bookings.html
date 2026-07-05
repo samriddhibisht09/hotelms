@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookings | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html" class="active">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <p class="eyebrow">Your trips</p>
+      <h1>My Bookings</h1>
+      <p>Review your upcoming stays, booking details, and cancellation options in one place.</p>
+    </section>
+
+    <section class="section">
+      <p class="form-message page-message" id="bookingsMessage" role="status"></p>
+      <div class="dashboard-grid" id="bookingsGrid">
+        <article class="state-card">Loading your bookings...</article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/bookings.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

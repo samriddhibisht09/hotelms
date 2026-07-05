@@ -1,0 +1,203 @@
+from datetime import datetime, date
+from decimal import Decimal
+from typing import Optional
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+
+BCRYPT_MAX_PASSWORD_BYTES = 72
+
+
+def validate_bcrypt_password(password: str) -> str:
+    if len(password.encode("utf-8")) > BCRYPT_MAX_PASSWORD_BYTES:
+        raise ValueError("Password must be 72 bytes or fewer")
+    return password
+
+
+class UserCreate(BaseModel):
+    full_name: str
+    email: EmailStr
+    phone_number: str
+    password: str
+    role: str = "customer"
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt_limit(cls, password: str) -> str:
+        return validate_bcrypt_password(password)
+
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt_limit(cls, password: str) -> str:
+        return validate_bcrypt_password(password)
+
+
+class UserOut(BaseModel):
+    id: int
+    full_name: str
+    email: EmailStr
+    phone_number: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class HotelBase(BaseModel):
+    name: str
+    description: Optional[str] = None
+    address: str
+    city: str
+    state: str
+    pincode: str
+    star_rating: Optional[int] = None
+    hotel_type: str
+
+
+class HotelCreate(HotelBase):
+    pass
+
+
+class HotelUpdate(HotelBase):
+    pass
+
+
+class HotelOut(HotelBase):
+    id: int
+    owner_id: int
+    admin_id: Optional[int] = None
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class HotelAdminUpdate(BaseModel):
+    admin_id: Optional[int] = None
+
+
+class RoomBase(BaseModel):
+    room_type: str
+    bed_type: str
+    capacity: int
+    price_per_night: Decimal
+    total_rooms: int
+
+
+class OwnerRoomCreate(RoomBase):
+    hotel_id: int
+
+
+class RoomUpdate(RoomBase):
+    available_rooms: int
+
+
+class RoomOut(RoomBase):
+    id: int
+    hotel_id: int
+    available_rooms: int
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class BookingCreate(BaseModel):
+    hotel_id: int
+    room_id: int
+    check_in_date: date
+    check_out_date: date
+    number_of_rooms: int
+    number_of_guests: int
+
+
+class BookingOut(BaseModel):
+    id: int
+    user_id: int
+    hotel_id: int
+    room_id: int
+    check_in_date: date
+    check_out_date: date
+    number_of_rooms: int
+    number_of_guests: int
+    total_price: Decimal
+    booking_status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class BookingDetailOut(BookingOut):
+    hotel_name: str
+    room_type: str
+    bed_type: str
+
+
+class ReviewCreate(BaseModel):
+    hotel_id: int
+    booking_id: int
+    rating: int = Field(..., ge=1, le=5)
+    comment: Optional[str] = None
+
+
+class ReviewOut(BaseModel):
+    id: int
+    user_id: int
+    hotel_id: int
+    booking_id: int
+    rating: int
+    comment: Optional[str]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AmenityCreate(BaseModel):
+    name: str
+    category: Optional[str] = None
+
+
+class AmenityOut(BaseModel):
+    id: int
+    name: str
+    category: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+
+class CouponCreate(BaseModel):
+    code: str
+    discount_type: str
+    discount_value: Decimal
+    min_booking_amount: Decimal = Decimal("0")
+    max_discount: Optional[Decimal] = None
+    valid_from: datetime
+    valid_to: datetime
+    is_active: bool = True
+
+
+class CouponOut(BaseModel):
+    id: int
+    code: str
+    discount_type: str
+    discount_value: Decimal
+    min_booking_amount: Decimal
+    max_discount: Optional[Decimal]
+    valid_from: datetime
+    valid_to: datetime
+    is_active: bool
+
+    class Config:
+        from_attributes = True

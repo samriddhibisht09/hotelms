@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotel Details | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home"><span class="brand-mark">S</span><span>StayNest</span></a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero" id="hotelDetailsHeader">
+      <p class="eyebrow">Hotel details</p>
+      <h1>Loading hotel...</h1>
+      <p>Please wait while StayNest prepares this stay for you.</p>
+    </section>
+
+    <section class="section listing-section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Rooms</p>
+          <h2>Available rooms</h2>
+        </div>
+      </div>
+
+      <p class="form-message page-message" id="roomsMessage" role="status"></p>
+      <div class="dashboard-grid" id="roomsGrid">
+        <article class="state-card">Loading rooms...</article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/rooms.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

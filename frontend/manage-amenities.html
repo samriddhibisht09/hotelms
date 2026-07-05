@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Amenities | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home"><span class="brand-mark">S</span><span>StayNest</span></a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main class="auth-page wide-form-page">
+    <section class="auth-card wide-card">
+      <p class="eyebrow">Owner tools</p>
+      <h1>Manage amenities</h1>
+      <p class="auth-copy">Add an amenity directly to one of your hotels.</p>
+
+      <div class="single-panel">
+        <form id="hotelAmenityForm" class="form-stack">
+          <h2>Add amenity to hotel</h2>
+          <label>
+            <span>Hotel</span>
+            <select name="hotel_id" required>
+              <option value="">Select a hotel</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Amenity Name</span>
+            <input type="text" name="name" placeholder="Free Wi-Fi" required>
+          </label>
+
+          <label>
+            <span>Category</span>
+            <input type="text" name="category" placeholder="Internet, Food, Wellness">
+          </label>
+
+          <button class="btn btn-primary full-button" type="submit">Add Amenity</button>
+        </form>
+      </div>
+
+      <section class="mini-list" aria-label="Current hotel amenities">
+        <h2>Current amenities</h2>
+        <div id="hotelAmenitiesList">
+          <p>Select a hotel to view its amenities.</p>
+        </div>
+      </section>
+
+      <p class="form-message" id="amenityMessage" role="status"></p>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/amenities.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

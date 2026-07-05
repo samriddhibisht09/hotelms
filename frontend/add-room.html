@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Room | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home"><span class="brand-mark">S</span><span>StayNest</span></a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main class="auth-page wide-form-page">
+    <section class="auth-card wide-card">
+      <p class="eyebrow">Owner tools</p>
+      <h1>Add a room</h1>
+
+      <form id="addRoomForm" class="form-stack form-grid">
+        <label>
+          <span>Hotel</span>
+          <select name="hotel_name" required>
+            <option value="">Select your hotel</option>
+          </select>
+        </label>
+        <label><span>Room Type</span><input type="text" name="room_type" placeholder="Deluxe" required></label>
+        <label><span>Bed Type</span><input type="text" name="bed_type" placeholder="King" required></label>
+        <label><span>Capacity</span><input type="number" name="capacity" min="1" required></label>
+        <label><span>Price Per Night</span><input type="number" name="price_per_night" min="0" step="0.01" required></label>
+        <label><span>Total Rooms</span><input type="number" name="total_rooms" min="1" required></label>
+        <button class="btn btn-primary full-button" type="submit">Save Room</button>
+      </form>
+
+      <p class="form-message" id="roomFormMessage" role="status"></p>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/rooms.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

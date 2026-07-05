@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotels | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html" class="active">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+
+      <div class="nav-actions">
+        <a href="login.html" class="btn btn-ghost">Login</a>
+        <a href="signup.html" class="btn btn-primary">Sign Up</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <p class="eyebrow">Explore hotels</p>
+      <h1>Find a stay that fits your trip</h1>
+      <p>Browse comfortable hotels, compare key details, and choose the right place with confidence.</p>
+    </section>
+
+    <section class="section listing-section">
+      <form class="filter-bar" id="hotelFilterForm">
+        <label>
+          <span>City</span>
+          <input type="text" name="city" placeholder="Filter by city">
+        </label>
+
+        <label>
+          <span>Star Rating</span>
+          <select name="star_rating">
+            <option value="">Any</option>
+            <option value="1">1 star</option>
+            <option value="2">2 stars</option>
+            <option value="3">3 stars</option>
+            <option value="4">4 stars</option>
+            <option value="5">5 stars</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Hotel Type</span>
+          <input type="text" name="hotel_type" placeholder="Resort, business">
+        </label>
+
+        <button class="btn btn-primary" type="submit">Apply Filters</button>
+      </form>
+
+      <p class="form-message page-message" id="hotelsMessage" role="status"></p>
+      <div class="hotel-grid" id="hotelsGrid">
+        <article class="state-card">Finding available hotels...</article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/hotels.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

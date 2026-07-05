@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home"><span class="brand-mark">S</span><span>StayNest</span></a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="admin-dashboard.html" class="active">Admin Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <p class="eyebrow">Admin tools</p>
+      <h1>Admin Dashboard</h1>
+      <p>Monitor the hotel listings, bookings, and customers assigned to your admin account.</p>
+    </section>
+
+    <section class="section">
+      <p class="form-message page-message" id="adminMessage" role="status"></p>
+      <div class="dashboard-grid" id="adminStatsGrid">
+        <article class="state-card">Loading admin overview...</article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Assigned hotels</p>
+          <h2>Hotels you administer</h2>
+        </div>
+      </div>
+      <div class="dashboard-grid" id="adminHotelsGrid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Booking activity</p>
+          <h2>Bookings for your hotels</h2>
+        </div>
+      </div>
+      <div class="dashboard-grid" id="adminBookingsGrid"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Customers</p>
+          <h2>Customers connected to your hotels</h2>
+        </div>
+      </div>
+      <div class="dashboard-grid" id="adminUsersGrid"></div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/admin.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

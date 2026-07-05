@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StayNest | Hotel Booking</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <div class="nav-links" id="navLinks">
+        <a href="index.html" class="active">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+
+      <div class="nav-actions">
+        <a href="login.html" class="btn btn-ghost">Login</a>
+        <a href="signup.html" class="btn btn-primary">Sign Up</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-overlay"></div>
+      <div class="hero-content">
+        <p class="eyebrow">Book better stays across India</p>
+        <h1>Find hotels that feel just right.</h1>
+        <p class="hero-text">
+          Compare comfortable rooms, trusted hotels, and simple bookings in one calm place.
+        </p>
+
+        <form class="search-card" id="hotelSearchForm">
+          <label>
+            <span>City</span>
+            <input type="text" id="cityInput" placeholder="Goa, Mumbai, Jaipur" required>
+          </label>
+
+          <label>
+            <span>Check-in</span>
+            <input type="date" id="checkInInput" required>
+          </label>
+
+          <label>
+            <span>Check-out</span>
+            <input type="date" id="checkOutInput" required>
+          </label>
+
+          <label>
+            <span>Guests</span>
+            <input type="number" id="guestsInput" min="1" value="2" required>
+          </label>
+
+          <button class="btn btn-accent search-button" type="submit">Search Hotels</button>
+        </form>
+
+        <p class="form-message" id="searchMessage" role="status"></p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Featured stays</p>
+          <h2>Popular stays for your next trip</h2>
+        </div>
+        <a href="hotels.html" class="section-link">View all hotels</a>
+      </div>
+
+      <div class="hotel-grid" id="featuredHotels">
+        <article class="state-card">Finding the best stays for you...</article>
+      </div>
+    </section>
+
+    <section class="section why-section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Why choose us</p>
+          <h2>A smoother way to manage hotel stays</h2>
+        </div>
+      </div>
+
+      <div class="benefit-grid">
+        <article class="benefit-card">
+          <span class="benefit-icon">01</span>
+          <h3>Simple booking flow</h3>
+          <p>Search, compare, and reserve rooms without clutter or confusion.</p>
+        </article>
+
+        <article class="benefit-card">
+          <span class="benefit-icon">02</span>
+          <h3>Owner-ready tools</h3>
+          <p>Hotel owners can add properties and rooms from a clean dashboard.</p>
+        </article>
+
+        <article class="benefit-card">
+          <span class="benefit-icon">03</span>
+          <h3>Secure accounts</h3>
+          <p>Your account, bookings, and hotel tools stay protected.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <a class="brand footer-brand" href="index.html">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+      <p>Modern hotel discovery and management for travelers and owners.</p>
+    </div>
+    <p class="footer-note">Comfortable stays, simply managed.</p>
+  </footer>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/hotels.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

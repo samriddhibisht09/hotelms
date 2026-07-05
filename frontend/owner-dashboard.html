@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Dashboard | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html" class="active">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <p class="eyebrow">Owner tools</p>
+      <h1>Owner Dashboard</h1>
+      <p>Manage hotels connected to your logged-in owner account.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="add-hotel.html">Add Hotel</a>
+        <a class="btn btn-accent" href="add-room.html">Add Room</a>
+        <a class="btn btn-ghost" href="manage-amenities.html">Manage Amenities</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Your hotels</p>
+          <h2>Manage listings</h2>
+        </div>
+      </div>
+      <p class="form-message page-message" id="ownerMessage" role="status"></p>
+      <div class="dashboard-grid" id="ownerHotelsGrid">
+        <article class="state-card">Loading your hotels...</article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Customer activity</p>
+          <h2>Bookings for your hotels</h2>
+        </div>
+      </div>
+      <div class="dashboard-grid" id="ownerBookingsGrid">
+        <article class="state-card">Loading owner bookings...</article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/owner-dashboard.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>
