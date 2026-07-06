@@ -79,7 +79,7 @@ def create_hotel(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    ensure_owner_or_admin(current_user)
+    ensure_owner_or_admin(current_user)#so it has to be the owner or admin to create a hotel
     new_hotel = Hotel(owner_id=current_user.id, **hotel.dict())
     db.add(new_hotel)
     db.commit()
@@ -118,7 +118,7 @@ def update_hotel(
 
     db.commit()
     db.refresh(hotel)
-    return hotel
+    return hotel 
 
 
 @app.delete("/hotels/{hotel_id}")
@@ -156,7 +156,7 @@ def assign_hotel_admin(
             User.id == payload.admin_id,
             User.role == "admin",
             User.is_active.is_(True),
-        ).first()
+        ).first()#whatver first user comes is the one
         if not admin:
             raise HTTPException(status_code=404, detail="Admin account not found")
 
@@ -229,6 +229,7 @@ def get_admin_bookings(
     current_user: User = Depends(get_current_active_user),
 ):
     ensure_admin(current_user)
+    complete_finished_bookings(db)
     bookings = (
         db.query(Booking)
         .join(Hotel, Booking.hotel_id == Hotel.id)
@@ -254,7 +255,23 @@ def booking_detail(booking: Booking) -> BookingDetailOut:
         hotel_name=booking.hotel.name,
         room_type=booking.room.room_type,
         bed_type=booking.room.bed_type,
+        has_review=booking.review is not None,
     )
+
+
+def complete_finished_bookings(db: Session) -> None:
+    finished_bookings = db.query(Booking).filter(
+        Booking.booking_status == "confirmed",
+        Booking.check_out_date <= date.today(),
+    ).all()
+
+    if not finished_bookings:
+        return
+
+    for booking in finished_bookings:
+        booking.booking_status = "completed"
+
+    db.commit()
 
 
 @app.get("/hotels/{hotel_id}/rooms", response_model=list[RoomOut])
@@ -345,12 +362,14 @@ def create_booking(
         raise HTTPException(status_code=400, detail="Room does not belong to hotel")
     if booking_data.number_of_rooms > room.available_rooms:
         raise HTTPException(status_code=400, detail="Not enough rooms available")
-    if booking_data.number_of_guests > room.capacity:
+    if booking_data.number_of_guests > room.capacity * booking_data.number_of_rooms:
         raise HTTPException(status_code=400, detail="Room capacity exceeded")
 
     nights = (booking_data.check_out_date - booking_data.check_in_date).days
     if nights <= 0:
         raise HTTPException(status_code=400, detail="Invalid date range")
+    if booking_data.check_in_date < date.today():
+        raise HTTPException(status_code=400, detail="Check-in date cannot be in the past")
 
     total_price = room.price_per_night * booking_data.number_of_rooms * nights
 
@@ -377,6 +396,7 @@ def get_my_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    complete_finished_bookings(db)
     bookings = db.query(Booking).filter(Booking.user_id == current_user.id).all()
     return [booking_detail(booking) for booking in bookings]
 
@@ -386,6 +406,7 @@ def get_owner_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    complete_finished_bookings(db)
     bookings = (
         db.query(Booking)
         .join(Hotel, Booking.hotel_id == Hotel.id)
@@ -429,6 +450,8 @@ def create_review(
         raise HTTPException(status_code=404, detail="Booking not found")
     if booking.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
+    if booking.hotel_id != review_data.hotel_id:
+        raise HTTPException(status_code=400, detail="Review hotel does not match booking")
     if booking.booking_status != "completed":
         raise HTTPException(status_code=400, detail="Only completed bookings can be reviewed")
 

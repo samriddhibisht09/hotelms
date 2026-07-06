@@ -1,8 +1,31 @@
 function renderBooking(booking) {
   const canCancel = booking.booking_status === "confirmed";
+  const canReview = booking.booking_status === "completed" && !booking.has_review;
   const action = canCancel
     ? `<button class="btn btn-danger" type="button" data-cancel-booking="${booking.id}">Cancel Booking</button>`
-    : `<span class="booking-note">No action needed</span>`;
+    : `<span class="booking-note">${booking.has_review ? "Review submitted" : canReview ? "Stay completed" : "No action needed"}</span>`;
+  const reviewForm = canReview
+    ? `
+      <form class="form-stack review-form" data-review-booking="${booking.id}" data-hotel-id="${booking.hotel_id}">
+        <label>
+          <span>Rating</span>
+          <select name="rating" required>
+            <option value="">Select rating</option>
+            <option value="5">5 - Excellent</option>
+            <option value="4">4 - Good</option>
+            <option value="3">3 - Average</option>
+            <option value="2">2 - Poor</option>
+            <option value="1">1 - Bad</option>
+          </select>
+        </label>
+        <label>
+          <span>Review</span>
+          <textarea name="comment" rows="3" placeholder="Share your stay experience"></textarea>
+        </label>
+        <button class="btn btn-primary" type="submit">Submit Review</button>
+      </form>
+    `
+    : "";
 
   return `
     <article class="dashboard-card">
@@ -18,6 +41,7 @@ function renderBooking(booking) {
         <strong>Rs. ${booking.total_price}</strong>
         ${action}
       </div>
+      ${reviewForm}
     </article>
   `;
 }
@@ -61,6 +85,27 @@ async function cancelBooking(bookingId) {
   }
 }
 
+async function submitReview(form) {
+  const message = document.querySelector("#bookingsMessage");
+
+  try {
+    const result = await authenticatedRequest("/reviews", {
+      method: "POST",
+      body: JSON.stringify({
+        hotel_id: Number(form.dataset.hotelId),
+        booking_id: Number(form.dataset.reviewBooking),
+        rating: Number(form.elements.rating.value),
+        comment: form.elements.comment.value.trim() || null
+      })
+    });
+
+    showMessage(message, result.id ? "Review submitted successfully." : "Review submitted.", "success");
+    await loadBookings();
+  } catch (error) {
+    showMessage(message, error.message, "error");
+  }
+}
+
 document.addEventListener("DOMContentLoaded", function () {
   const grid = document.querySelector("#bookingsGrid");
 
@@ -72,6 +117,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (button) {
         cancelBooking(button.dataset.cancelBooking);
+      }
+    });
+
+    grid.addEventListener("submit", function (event) {
+      const form = event.target.closest("[data-review-booking]");
+
+      if (form) {
+        event.preventDefault();
+        submitReview(form);
       }
     });
   }

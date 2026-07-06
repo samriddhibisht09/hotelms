@@ -34,14 +34,17 @@ async function loadAdminDashboard() {
     const activeBookings = bookings.filter(function (booking) {
       return booking.booking_status === "confirmed";
     });
-    const totalRevenue = activeBookings.reduce(function (sum, booking) {
+    const revenueBookings = bookings.filter(function (booking) {
+      return booking.booking_status !== "cancelled";
+    });
+    const totalRevenue = revenueBookings.reduce(function (sum, booking) {
       return sum + Number(booking.total_price || 0);
     }, 0);
 
     statsGrid.innerHTML = [
       renderAdminCard("Assigned Hotels", hotels.length, "Hotels connected to your admin account"),
       renderAdminCard("Confirmed Bookings", activeBookings.length, "Currently active customer bookings"),
-      renderAdminCard("Total Booking Value", `Rs. ${totalRevenue.toFixed(2)}`, "Value from your hotel bookings")
+      renderAdminCard("Total Booking Value", `Rs. ${totalRevenue.toFixed(2)}`, "Value from confirmed and completed bookings")
     ].join("");
 
     if (!hotels.length) {

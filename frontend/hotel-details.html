@@ -36,9 +36,44 @@
         </div>
       </div>
 
+      <form class="filter-bar booking-details-bar" id="roomBookingForm">
+        <label>
+          <span>Check-in</span>
+          <input type="date" name="check_in_date" required>
+        </label>
+
+        <label>
+          <span>Check-out</span>
+          <input type="date" name="check_out_date" required>
+        </label>
+
+        <label>
+          <span>Guests</span>
+          <input type="number" name="number_of_guests" min="1" value="2" required>
+        </label>
+
+        <label>
+          <span>Rooms</span>
+          <input type="number" name="number_of_rooms" min="1" value="1" required>
+        </label>
+      </form>
+
       <p class="form-message page-message" id="roomsMessage" role="status"></p>
       <div class="dashboard-grid" id="roomsGrid">
         <article class="state-card">Loading rooms...</article>
+      </div>
+    </section>
+
+    <section class="section listing-section">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Guest reviews</p>
+          <h2>What guests say</h2>
+        </div>
+      </div>
+
+      <div class="dashboard-grid" id="reviewsGrid">
+        <article class="state-card">Loading reviews...</article>
       </div>
     </section>
   </main>

@@ -121,7 +121,7 @@ class BookingCreate(BaseModel):
 
 
 class BookingOut(BaseModel):
-    id: int
+    id: int#####
     user_id: int
     hotel_id: int
     room_id: int
@@ -141,6 +141,7 @@ class BookingDetailOut(BookingOut):
     hotel_name: str
     room_type: str
     bed_type: str
+    has_review: bool = False
 
 
 class ReviewCreate(BaseModel):
@@ -151,7 +152,7 @@ class ReviewCreate(BaseModel):
 
 
 class ReviewOut(BaseModel):
-    id: int
+    id: int####i wouldnt know the review id before review create 
     user_id: int
     hotel_id: int
     booking_id: int

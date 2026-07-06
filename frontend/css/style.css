@@ -150,6 +150,16 @@ img {
   font-weight: 800;
 }
 
+.review-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.review-form .btn {
+  justify-self: start;
+}
+
 .nav-toggle {
   display: none;
   width: 42px;
