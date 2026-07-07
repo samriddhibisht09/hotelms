@@ -72,6 +72,7 @@ async function loadOwnerHotels() {
           <div class="card-actions">
             <a class="section-link" href="add-hotel.html?id=${hotel.id}">Edit hotel</a>
             <a class="section-link" href="manage-amenities.html?hotel_id=${hotel.id}">Manage amenities</a>
+            <a class="section-link" href="manage-documents.html?hotel_id=${hotel.id}">Manage documents</a>
             <button class="link-button danger-link" type="button" data-delete-hotel="${hotel.id}">Delete hotel</button>
           </div>
         </article>

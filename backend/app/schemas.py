@@ -178,6 +178,32 @@ class AmenityOut(BaseModel):
         from_attributes = True
 
 
+class HotelDocumentCreate(BaseModel):
+    title: str
+    document_type: str
+    original_filename: str
+    content_type: str = "application/octet-stream"
+    file_data: str
+    description: Optional[str] = None
+
+
+class HotelDocumentOut(BaseModel):
+    id: int
+    hotel_id: int
+    uploaded_by_id: int
+    title: str
+    document_type: str
+    original_filename: str
+    content_type: str
+    file_size: int
+    description: Optional[str]
+    extracted_text: Optional[str]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class CouponCreate(BaseModel):
     code: str
     discount_type: str

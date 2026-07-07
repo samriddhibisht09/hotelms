@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_active_user
-from app.crud.bookings import booking_detail, complete_finished_bookings
-from app.database import get_db
-from app.dependencies import ensure_admin
-from app.models import Booking, Hotel, User
-from app.schemas import BookingDetailOut, HotelOut, UserOut
+from backend.app.api.routes.bookings import booking_detail, complete_finished_bookings
+from backend.app.api.deps import ensure_admin
+from backend.app.core.security import get_current_active_user
+from backend.app.db.session import get_db
+from backend.app.models import Booking, Hotel, User
+from backend.app.schemas import BookingDetailOut, HotelOut, UserOut
 
 router = APIRouter()
 

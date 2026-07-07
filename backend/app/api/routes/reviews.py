@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_active_user
-from app.database import get_db
-from app.models import Booking, Hotel, Review, User
-from app.schemas import ReviewCreate, ReviewOut
+from backend.app.core.security import get_current_active_user
+from backend.app.db.session import get_db
+from backend.app.models import Booking, Hotel, Review, User
+from backend.app.schemas import ReviewCreate, ReviewOut
 
 router = APIRouter()
 

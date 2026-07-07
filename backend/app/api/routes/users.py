@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_active_user
-from app.database import get_db
-from app.dependencies import ensure_owner_or_admin
-from app.models import User
-from app.schemas import UserOut
+from backend.app.core.security import get_current_active_user
+from backend.app.db.session import get_db
+from backend.app.api.deps import ensure_owner_or_admin
+from backend.app.models import User
+from backend.app.schemas import UserOut
 
 router = APIRouter()
 

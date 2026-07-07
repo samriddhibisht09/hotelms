@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import Coupon
-from app.schemas import CouponCreate, CouponOut
+from backend.app.db.session import get_db
+from backend.app.models import Coupon
+from backend.app.schemas import CouponCreate, CouponOut
 
 router = APIRouter()
 

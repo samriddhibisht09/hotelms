@@ -45,23 +45,27 @@
         </p>
 
         <form class="search-card" id="hotelSearchForm">
-          <label>
+          <label class="search-field search-field-city">
             <span>City</span>
+            <span class="field-icon" aria-hidden="true">⌖</span>
             <input type="text" id="cityInput" placeholder="Goa, Mumbai, Jaipur" required>
           </label>
 
-          <label>
+          <label class="search-field search-field-date">
             <span>Check-in</span>
+            <span class="field-icon" aria-hidden="true">◷</span>
             <input type="date" id="checkInInput" required>
           </label>
 
-          <label>
+          <label class="search-field search-field-date">
             <span>Check-out</span>
+            <span class="field-icon" aria-hidden="true">◷</span>
             <input type="date" id="checkOutInput" required>
           </label>
 
-          <label>
+          <label class="search-field search-field-guests">
             <span>Guests</span>
+            <span class="field-icon" aria-hidden="true">♙</span>
             <input type="number" id="guestsInput" min="1" value="2" required>
           </label>
 

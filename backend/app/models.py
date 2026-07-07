@@ -14,7 +14,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from backend.app.db.session import Base
 
 
 class User(Base):
@@ -57,6 +57,7 @@ class Hotel(Base):
     bookings = relationship("Booking", back_populates="hotel")
     reviews = relationship("Review", back_populates="hotel")
     hotel_amenities = relationship("HotelAmenity", back_populates="hotel", cascade="all, delete-orphan")
+    documents = relationship("HotelDocument", back_populates="hotel", cascade="all, delete-orphan")
 
 
 class Room(Base):
@@ -135,6 +136,27 @@ class HotelAmenity(Base):
     amenity = relationship("Amenity", back_populates="hotel_amenities")
 
     __table_args__ = (UniqueConstraint("hotel_id", "amenity_id", name="uq_hotel_amenity"),)
+
+
+class HotelDocument(Base):
+    __tablename__ = "hotel_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hotel_id = Column(Integer, ForeignKey("hotels.id"), nullable=False)
+    uploaded_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String(255), nullable=False)
+    document_type = Column(String(100), nullable=False)
+    original_filename = Column(String(255), nullable=False)
+    stored_filename = Column(String(255), nullable=False)
+    file_path = Column(String(500), nullable=False)
+    content_type = Column(String(150), nullable=False)
+    file_size = Column(Integer, nullable=False)
+    description = Column(Text, nullable=True)
+    extracted_text = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    hotel = relationship("Hotel", back_populates="documents")
+    uploaded_by = relationship("User")
 
 
 class Coupon(Base):

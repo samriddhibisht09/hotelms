@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manage Documents | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260704b">
+</head>
+<body data-protected="true">
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home"><span class="brand-mark">S</span><span>StayNest</span></a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="bookings.html">My Bookings</a>
+        <a href="owner-dashboard.html">Owner Dashboard</a>
+      </div>
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main class="auth-page wide-form-page">
+    <section class="auth-card wide-card">
+      <p class="eyebrow">Owner documents</p>
+      <h1>Manage documents</h1>
+      <p class="auth-copy">Upload policies, rules, menus, and hotel documents for future AI retrieval.</p>
+
+      <div class="single-panel">
+        <form id="hotelDocumentForm" class="form-stack">
+          <h2>Upload hotel document</h2>
+          <label>
+            <span>Hotel</span>
+            <select name="hotel_id" required>
+              <option value="">Select a hotel</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Title</span>
+            <input type="text" name="title" placeholder="Cancellation policy" required>
+          </label>
+
+          <label>
+            <span>Document Type</span>
+            <select name="document_type" required>
+              <option value="">Select type</option>
+              <option value="policy">Policy</option>
+              <option value="house_rules">House rules</option>
+              <option value="menu">Menu</option>
+              <option value="faq">FAQ</option>
+              <option value="legal">Legal</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+
+          <label>
+            <span>File</span>
+            <input type="file" name="document_file" accept=".pdf,.txt,.md,.doc,.docx,.csv,.json" required>
+          </label>
+
+          <label>
+            <span>Description</span>
+            <textarea name="description" rows="3" placeholder="Short note about this document"></textarea>
+          </label>
+
+          <button class="btn btn-primary full-button" type="submit">Upload Document</button>
+        </form>
+      </div>
+
+      <section class="mini-list" aria-label="Hotel documents">
+        <h2>Uploaded documents</h2>
+        <div id="hotelDocumentsList">
+          <p>Select a hotel to view its documents.</p>
+        </div>
+      </section>
+
+      <p class="form-message" id="documentMessage" role="status"></p>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/documents.js?v=20260704b"></script>
+  <script src="js/main.js?v=20260704b"></script>
+</body>
+</html>

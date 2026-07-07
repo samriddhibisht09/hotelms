@@ -1,9 +1,10 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".env"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME", "hotel_management_system")

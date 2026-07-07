@@ -36,6 +36,10 @@ async function loadCurrentUser() {
 function updateNavbarAuthState() {
   const navActions = document.querySelector(".nav-actions");
   const navLinks = document.querySelector(".nav-links");
+  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  const activeClass = function (page) {
+    return currentPage === page ? ` class="active"` : "";
+  };
 
   if (!navActions) {
     return;
@@ -48,19 +52,19 @@ function updateNavbarAuthState() {
   if (navLinks) {
     if (isAdmin) {
       navLinks.innerHTML = `
-        <a href="index.html">Home</a>
-        <a href="admin-dashboard.html">Admin Dashboard</a>
+        <a href="index.html"${activeClass("index.html")}>Home</a>
+        <a href="admin-dashboard.html"${activeClass("admin-dashboard.html")}>Admin Dashboard</a>
       `;
     } else if (isOwner) {
       navLinks.innerHTML = `
-        <a href="index.html">Home</a>
-        <a href="owner-dashboard.html">Owner Dashboard</a>
+        <a href="index.html"${activeClass("index.html")}>Home</a>
+        <a href="owner-dashboard.html"${activeClass("owner-dashboard.html")}>Owner Dashboard</a>
       `;
     } else {
       navLinks.innerHTML = `
-        <a href="index.html">Home</a>
-        <a href="hotels.html">Hotels</a>
-        <a href="bookings.html">My Bookings</a>
+        <a href="index.html"${activeClass("index.html")}>Home</a>
+        <a href="hotels.html"${activeClass("hotels.html")}>Hotels</a>
+        <a href="bookings.html"${activeClass("bookings.html")}>My Bookings</a>
       `;
     }
   }
@@ -153,7 +157,7 @@ document.addEventListener("DOMContentLoaded", async function () {
   const loginForm = document.querySelector("#loginForm");
   const signupForm = document.querySelector("#signupForm");
   const protectedPage = document.body.dataset.protected === "true";
-  const ownerPages = ["owner-dashboard.html", "add-hotel.html", "add-room.html", "manage-amenities.html"];
+  const ownerPages = ["owner-dashboard.html", "add-hotel.html", "add-room.html", "manage-amenities.html", "manage-documents.html"];
   const adminPages = ["admin-dashboard.html"];
   const customerPages = ["hotels.html", "hotel-details.html", "bookings.html"];
   const currentPage = window.location.pathname.split("/").pop();

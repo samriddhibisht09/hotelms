@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 
-from app.models import User
+from backend.app.models import User
 
 
 def ensure_admin(user: User) -> None:
