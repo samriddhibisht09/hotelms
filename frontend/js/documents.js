@@ -31,6 +31,15 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function documentPreviewText(text) {
+  if (!text || !text.trim()) {
+    return "No extracted text is available for this document.";
+  }
+
+  const cleanedText = text.replace(/\s+/g, " ").trim();
+  return cleanedText.length > 900 ? `${cleanedText.slice(0, 900)}...` : cleanedText;
+}
+
 async function loadDocumentHotelOptions() {
   const hotelSelect = document.querySelector("select[name='hotel_id']");
   const message = document.querySelector("#documentMessage");
@@ -84,15 +93,21 @@ async function loadHotelDocuments(hotelId) {
 
     list.innerHTML = documents.map(function (hotelDocument) {
       return `
-        <div class="mini-row document-row">
-          <span>
+        <div class="document-row">
+          <div class="document-row-header">
+            <span>
             <strong>${hotelDocument.title}</strong><br>
             ${hotelDocument.document_type} | ${hotelDocument.original_filename} | ${formatFileSize(hotelDocument.file_size)}
-          </span>
-          <span class="mini-actions">
-            <button class="link-button" type="button" data-download-document="${hotelDocument.id}">Download</button>
-            <button class="link-button danger-link" type="button" data-delete-document="${hotelDocument.id}">Delete</button>
-          </span>
+            </span>
+            <span class="mini-actions">
+              <button class="link-button" type="button" data-download-document="${hotelDocument.id}">Download</button>
+              <button class="link-button danger-link" type="button" data-delete-document="${hotelDocument.id}">Delete</button>
+            </span>
+          </div>
+          <details class="document-preview">
+            <summary>View extracted text</summary>
+            <p>${documentPreviewText(hotelDocument.extracted_text)}</p>
+          </details>
         </div>
       `;
     }).join("");

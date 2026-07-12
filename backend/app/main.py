@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from backend.app.api.routes import admin, amenities, auth, bookings, coupons, documents, hotels, reviews, rooms, users
+from backend.app.api.routes import ai, admin, amenities, auth, bookings, coupons, documents, hotels, reviews, rooms, users
 
 app = FastAPI(title="Hotel Management System")
 
@@ -24,5 +24,6 @@ app.include_router(reviews.router)
 app.include_router(amenities.router)
 app.include_router(documents.router)
 app.include_router(coupons.router)
+app.include_router(ai.router)
 
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

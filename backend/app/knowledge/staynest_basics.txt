@@ -1,0 +1,11 @@
+StayNest is a hotel discovery, booking, and management system.
+
+Customers can browse hotels, view hotel details, book rooms, manage their bookings, cancel eligible bookings, and submit reviews for completed stays.
+
+Hotel owners can manage their hotels from the owner dashboard. Owners can add hotels, add rooms, manage amenities, and upload hotel documents such as policies, rules, menus, FAQs, legal documents, and other supporting files.
+
+Admins can view users, hotels, and bookings from the admin dashboard.
+
+The document upload feature supports PDF, DOC, DOCX, TXT, Markdown, CSV, and JSON files for hotel manager document storage. Text extraction is supported for TXT, Markdown, CSV, JSON, PDF, and DOCX files. Old binary DOC files can be uploaded and downloaded, but their text is not extracted for AI retrieval.
+
+StayNest AI answers questions using indexed knowledge documents. If the answer is not available in the indexed context, StayNest AI should say: I don't have enough information about that yet.

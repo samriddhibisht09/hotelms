@@ -13,6 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
+from pgvector.sqlalchemy import Vector
 
 from backend.app.db.session import Base
 
@@ -171,3 +172,14 @@ class Coupon(Base):
     valid_from = Column(DateTime, nullable=False)
     valid_to = Column(DateTime, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+
+
+class DocumentChunk(Base):
+    __tablename__ = "document_chunks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    source = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    embedding = Column(Vector(384), nullable=False)
+
+    __table_args__ = (UniqueConstraint("source", "content", name="uq_document_chunks_source_content"),)

@@ -1,6 +1,6 @@
 import base64
 import binascii
-import os
+import os #file deletion 
 import re
 from pathlib import Path
 from uuid import uuid4
@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 from backend.app.core.config import UPLOAD_DIR
 from backend.app.core.security import get_current_active_user
 from backend.app.db.session import get_db
-from backend.app.models import Hotel, HotelDocument, User
+from backend.app.models import DocumentChunk, Hotel, HotelDocument, User
+from backend.app.rag.index_documents import uploaded_document_source
+from backend.app.rag.indexing import index_text
 from backend.app.schemas import HotelDocumentCreate, HotelDocumentOut
 
 router = APIRouter()
@@ -31,7 +33,7 @@ def ensure_hotel_document_access(hotel: Hotel | None, user: User) -> None:
 
 def safe_filename(filename: str) -> str:
     name = Path(filename).name.strip()
-    return re.sub(r"[^A-Za-z0-9._-]", "_", name) or "document"
+    return re.sub(r"[^A-Za-z0-9._-]", "_", name) or "document" #so any special string would be replaced with underscore and the filename would be safe to use
 
 
 def decode_document(file_data: str) -> bytes:
@@ -45,10 +47,34 @@ def decode_document(file_data: str) -> bytes:
 
 
 def extract_text_for_rag(file_bytes: bytes, extension: str, content_type: str) -> str | None:
-    if extension not in TEXT_EXTENSIONS and not content_type.startswith("text/"):
-        return None
+    if extension in TEXT_EXTENSIONS or content_type.startswith("text/"):
+        return file_bytes.decode("utf-8", errors="ignore").strip() or None
 
-    return file_bytes.decode("utf-8", errors="ignore")
+    if extension == ".pdf":
+        try:
+            from io import BytesIO
+
+            from pypdf import PdfReader
+
+            reader = PdfReader(BytesIO(file_bytes))
+            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            return text.strip() or None
+        except Exception:
+            return None
+
+    if extension == ".docx":
+        try:
+            from io import BytesIO
+
+            from docx import Document
+
+            document = Document(BytesIO(file_bytes))
+            text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+            return text.strip() or None
+        except Exception:
+            return None
+
+    return None
 
 
 @router.post("/hotels/{hotel_id}/documents", response_model=HotelDocumentOut)
@@ -96,6 +122,14 @@ def upload_hotel_document(
     db.add(document)
     db.commit()
     db.refresh(document)
+
+    if document.extracted_text:
+        try:
+            index_text(db, uploaded_document_source(document), document.extracted_text)
+        except Exception:
+            # Upload should still succeed even if indexing temporarily fails.
+            db.rollback() #no changes in the database if indexing fails, but the document is still uploaded successfully
+
     return document
 
 
@@ -163,6 +197,9 @@ def delete_hotel_document(
     if os.path.exists(document.file_path):
         os.remove(document.file_path)
 
+    db.query(DocumentChunk).filter(
+        DocumentChunk.source == uploaded_document_source(document)
+    ).delete(synchronize_session=False)
     db.delete(document)
     db.commit()
     return {"message": "Document deleted successfully"}
