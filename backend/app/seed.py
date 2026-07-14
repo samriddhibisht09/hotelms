@@ -287,7 +287,13 @@ def index_document_text(db: Session, document: HotelDocument) -> int:
         return 0
 
     try:
-        return index_text(db, document_source(document), document.extracted_text or "")
+        return index_text(
+            db,
+            document_source(document),
+            document.extracted_text or "",
+            hotel_id=document.hotel_id,
+            document_id=document.id,
+        )
     except Exception:
         db.rollback()
         return 0

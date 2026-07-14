@@ -155,14 +155,15 @@ function setupBookingDetailsForm() {
     return;
   }
 
+  const params = new URLSearchParams(window.location.search);
   const savedSearch = JSON.parse(localStorage.getItem("staynestSearch") || "{}");
   const today = todayDateString();
 
   form.check_in_date.min = today;
   form.check_out_date.min = today;
-  form.check_in_date.value = savedSearch.checkIn || "";
-  form.check_out_date.value = savedSearch.checkOut || "";
-  form.number_of_guests.value = savedSearch.guests || "2";
+  form.check_in_date.value = params.get("check_in") || savedSearch.checkIn || "";
+  form.check_out_date.value = params.get("check_out") || savedSearch.checkOut || "";
+  form.number_of_guests.value = params.get("guests") || savedSearch.guests || "2";
   form.number_of_rooms.value = savedSearch.rooms || "1";
 
   form.check_in_date.addEventListener("change", function () {

@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
@@ -228,3 +228,57 @@ class CouponOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class TravelPlannerRequest(BaseModel):
+    destination: str = Field(..., min_length=1)
+    check_in: date
+    check_out: date
+    budget: Decimal = Field(..., ge=Decimal("10000"))
+    adults: int = Field(..., ge=1)
+    children: int = Field(default=0, ge=0)
+    travel_style: str = "Budget"
+
+
+class TravelPlannerHotelRecommendation(BaseModel):
+    hotel_id: int
+    name: str
+    room_type: str
+    estimated_stay_cost: Decimal
+    reason: str
+
+
+class TravelPlannerDay(BaseModel):
+    day: int
+    morning: str
+    afternoon: str
+    evening: str
+    estimated_daily_cost: Decimal
+
+
+class TravelPlannerResponse(BaseModel):
+    recommended_hotel: TravelPlannerHotelRecommendation
+    days: list[TravelPlannerDay]
+    estimated_total_cost: Decimal
+    local_transportation: list[str]
+    travel_tips: list[str]
+    packing_suggestions: list[str]
+    weather_reminder: str
+
+
+class AssistantMessage(BaseModel):
+    role: str
+    content: str = Field(..., min_length=1)
+
+
+class AssistantRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    hotel_id: Optional[int] = Field(default=None, gt=0)
+    history: list[AssistantMessage] = Field(default_factory=list)
+
+
+class AssistantResponse(BaseModel):
+    type: str
+    message: str
+    data: Any = None
+    suggestions: list[str] = Field(default_factory=list)

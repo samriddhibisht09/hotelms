@@ -1,0 +1,159 @@
+.planner-hero {
+  padding-bottom: 18px;
+}
+
+.planner-shell {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(360px, 1.1fr);
+  gap: 24px;
+  align-items: start;
+  padding-top: 28px;
+}
+
+.planner-form,
+.planner-results {
+  padding: 22px;
+  background: linear-gradient(180deg, #ffffff, var(--surface-soft));
+  border: 1px solid rgba(215, 226, 238, 0.92);
+  border-radius: 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+.planner-form-header {
+  margin-bottom: 18px;
+}
+
+.planner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.planner-grid label {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.planner-grid input,
+.planner-grid select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+
+.planner-grid input:focus,
+.planner-grid select:focus {
+  border-color: var(--accent);
+  outline: 3px solid rgba(249, 115, 22, 0.16);
+}
+
+.planner-submit {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.planner-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+  transform: none;
+}
+
+.planner-results {
+  display: grid;
+  gap: 16px;
+}
+
+.planner-result-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.planner-result-card h3 {
+  margin: 0 0 10px;
+  color: var(--primary-dark);
+}
+
+.planner-result-card p {
+  margin: 6px 0;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.planner-day-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.planner-day-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, #fbfdff);
+}
+
+.planner-day-card h4 {
+  margin: 0;
+  color: var(--primary);
+}
+
+.planner-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.planner-list li {
+  margin: 6px 0;
+}
+
+.planner-total {
+  color: var(--success);
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.planner-feature-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px;
+  align-items: center;
+  padding: 24px;
+  background: linear-gradient(135deg, rgba(26, 43, 76, 0.98), rgba(11, 24, 48, 0.96));
+  border: 1px solid rgba(249, 115, 22, 0.28);
+  border-radius: 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+.planner-feature-card h2,
+.planner-feature-card p {
+  color: #fff;
+}
+
+.planner-feature-card p {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+@media (max-width: 900px) {
+  .planner-shell,
+  .planner-feature-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .planner-grid,
+}

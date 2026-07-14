@@ -42,7 +42,13 @@ def index_documents() -> None:
                 hotel_document.extracted_text = text
                 db.commit()
 
-            index_text(db, uploaded_document_source(hotel_document), text)
+            index_text(
+                db,
+                uploaded_document_source(hotel_document),
+                text,
+                hotel_id=hotel_document.hotel_id,
+                document_id=hotel_document.id,
+            )
 
     print("Documents indexed successfully")
 

@@ -22,6 +22,9 @@ STOPWORDS = {
     "have",
     "hotel",
     "policy",
+    "please",
+    "tell",
+    "show",
 }
 
 
@@ -30,12 +33,12 @@ def _query_terms(query: str) -> list[str]:
     return [word for word in words if len(word) >= 4 and word not in STOPWORDS]
 
 
-def _keyword_score(content: str, terms: list[str]) -> int:
-    text = content.lower()
+def _keyword_score(content: str, source: str, terms: list[str]) -> int:
+    text = f"{source} {content}".lower()
     return sum(1 for term in terms if term in text)
 
 
-def search_chunks(query: str, top_k: int = 3) -> list[dict]:
+def search_chunks(query: str, top_k: int = 3, hotel_id: int | None = None) -> list[dict]:
     """Find the closest document chunks using pgvector cosine distance."""
     if not query or not query.strip():
         return []
@@ -47,12 +50,11 @@ def search_chunks(query: str, top_k: int = 3) -> list[dict]:
 
     try:
         with SessionLocal() as db:
-            rows = (
-                db.query(DocumentChunk, distance.label("distance"))
-                .order_by(distance)
-                .limit(candidate_limit)
-                .all()
-            )
+            chunk_query = db.query(DocumentChunk, distance.label("distance"))
+            if hotel_id is not None:
+                chunk_query = chunk_query.filter(DocumentChunk.hotel_id == hotel_id)
+
+            rows = chunk_query.order_by(distance).limit(candidate_limit).all()
     except SQLAlchemyError as exc:
         raise RuntimeError("Vector search failed") from exc
 
@@ -66,16 +68,26 @@ def search_chunks(query: str, top_k: int = 3) -> list[dict]:
         seen_content.add(normalized_content)
 
         raw_distance = float(score)
-        keyword_boost = 0.15 * _keyword_score(chunk.content, terms)
+        keyword_score = _keyword_score(chunk.content, chunk.source, terms)
+        keyword_boost = 0.18 * keyword_score
         ranked_chunks.append(
             {
                 "rank_score": raw_distance - keyword_boost,
+                "keyword_score": keyword_score,
                 "content": chunk.content,
                 "source": chunk.source,
+                "hotel_id": chunk.hotel_id,
+                "document_id": chunk.document_id,
                 "distance": raw_distance,
                 "similarity": 1 - raw_distance, #jitni kam distance utni zyada similarity, so we subtract distance from 1 to get similarity
             }
         )
+
+    if terms and any(chunk["keyword_score"] > 0 for chunk in ranked_chunks):
+        ranked_chunks = [
+            chunk for chunk in ranked_chunks
+            if chunk["keyword_score"] > 0
+        ]
 
     ranked_chunks.sort(key=lambda chunk: chunk["rank_score"])
 
@@ -83,6 +95,8 @@ def search_chunks(query: str, top_k: int = 3) -> list[dict]:
         {
             "content": chunk["content"],
             "source": chunk["source"],
+            "hotel_id": chunk["hotel_id"],
+            "document_id": chunk["document_id"],
             "distance": chunk["distance"],
             "similarity": chunk["similarity"],
         }

@@ -125,7 +125,13 @@ def upload_hotel_document(
 
     if document.extracted_text:
         try:
-            index_text(db, uploaded_document_source(document), document.extracted_text)
+            index_text(
+                db,
+                uploaded_document_source(document),
+                document.extracted_text,
+                hotel_id=document.hotel_id,
+                document_id=document.id,
+            )
         except Exception:
             # Upload should still succeed even if indexing temporarily fails.
             db.rollback() #no changes in the database if indexing fails, but the document is still uploaded successfully

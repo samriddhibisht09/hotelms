@@ -1,6 +1,9 @@
 from backend.app.core.config import GROQ_API_KEY, GROQ_MODEL
 
 
+DEFAULT_SYSTEM_PROMPT = "You are StayNest's AI assistant. Answer only from the provided context."
+
+
 def _get_groq_client():
     if not GROQ_API_KEY:
         raise RuntimeError("GROQ_API_KEY is not configured")
@@ -13,7 +16,7 @@ def _get_groq_client():
     return Groq(api_key=GROQ_API_KEY)
 
 
-def ask_groq(prompt: str) -> str:
+def ask_groq(prompt: str, system_prompt: str | None = None, temperature: float = 0.2) -> str:
     if not prompt or not prompt.strip():
         raise ValueError("Prompt cannot be empty")
 
@@ -24,11 +27,11 @@ def ask_groq(prompt: str) -> str:
             messages=[
                 {
                     "role": "system",
-                    "content": "You are StayNest's AI assistant. Answer only from the provided context.",
+                    "content": system_prompt or DEFAULT_SYSTEM_PROMPT,
                 },
                 {"role": "user", "content": prompt.strip()},
             ],
-            temperature=0.2,
+            temperature=temperature,
         )
         answer = response.choices[0].message.content
         if not answer:

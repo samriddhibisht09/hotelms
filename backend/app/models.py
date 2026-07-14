@@ -178,8 +178,13 @@ class DocumentChunk(Base):
     __tablename__ = "document_chunks"
 
     id = Column(Integer, primary_key=True, index=True)
+    hotel_id = Column(Integer, ForeignKey("hotels.id"), nullable=True, index=True)
+    document_id = Column(Integer, ForeignKey("hotel_documents.id"), nullable=True, index=True)
     source = Column(String(255), nullable=False)
     content = Column(Text, nullable=False)
     embedding = Column(Vector(384), nullable=False)
+
+    hotel = relationship("Hotel")
+    document = relationship("HotelDocument")
 
     __table_args__ = (UniqueConstraint("source", "content", name="uq_document_chunks_source_content"),)

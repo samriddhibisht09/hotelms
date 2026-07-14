@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Travel Planner | StayNest</title>
+  <link rel="stylesheet" href="css/style.css?v=20260713a">
+  <link rel="stylesheet" href="css/travel-planner.css?v=20260714b">
+</head>
+
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="index.html" aria-label="StayNest home">
+        <span class="brand-mark">S</span>
+        <span>StayNest</span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="hotels.html">Hotels</a>
+        <a href="travel-planner.html" class="active">AI Travel Planner</a>
+        <a href="bookings.html">My Bookings</a>
+      </div>
+
+      <div class="nav-actions"></div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero planner-hero">
+      <p class="eyebrow">AI Travel Planner</p>
+      <h1>Plan a smarter StayNest trip.</h1>
+      <p>Get a personalized itinerary using your destination, budget, dates, travellers, and real StayNest hotel
+        options.</p>
+    </section>
+
+    <section class="section planner-shell">
+      <form class="planner-form" id="travelPlannerForm">
+        <div class="section-header planner-form-header">
+          <div>
+            <p class="eyebrow">Trip details</p>
+            <h2>Build my itinerary</h2>
+          </div>
+        </div>
+
+        <div class="planner-grid">
+          <label>
+            <span>Destination city</span>
+            <input type="text" name="destination" placeholder="Goa, Delhi, Mumbai" required>
+          </label>
+
+          <label>
+            <span>Total budget</span>
+            <input type="number" name="budget" min="10000" step="1000" placeholder="50000" required>
+          </label>
+
+          <label>
+            <span>Check-in</span>
+            <input type="date" name="check_in" required>
+          </label>
+
+          <label>
+            <span>Check-out</span>
+            <input type="date" name="check_out" required>
+          </label>
+
+          <label>
+            <span>Adults</span>
+            <input type="number" name="adults" min="1" value="2" required>
+          </label>
+
+          <label>
+            <span>Children</span>
+            <input type="number" name="children" min="0" value="0" required>
+          </label>
+
+          <label class="full-field">
+            <span>Travel style</span>
+            <select name="travel_style" required>
+              <option value="Budget">Budget</option>
+              <option value="Family">Family</option>
+              <option value="Luxury">Luxury</option>
+              <option value="Business">Business</option>
+              <option value="Romantic">Romantic</option>
+              <option value="Adventure">Adventure</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="form-message page-message" id="plannerMessage" role="status"></p>
+        <button class="btn btn-accent planner-submit" id="travelPlannerSubmit" type="submit">Generate My
+          Itinerary</button>
+      </form>
+
+      <div class="planner-results" id="plannerResults" aria-live="polite">
+        <article class="state-card">Your itinerary will appear here after you generate a plan.</article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js?v=20260704b"></script>
+  <script src="js/auth.js?v=20260704b"></script>
+  <script src="js/travel-planner.js?v=20260714b"></script>
+  <script src="js/main.js?v=20260714e"></script>
+</body>
+
+</html>

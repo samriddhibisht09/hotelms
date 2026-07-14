@@ -1,7 +1,24 @@
 let allHotels = [];
+let roomsByHotelId = {};
 
 function hotelImageUrl(hotel) {
   return "assets/hotel-placeholder.svg";
+}
+
+function hotelDetailsUrl(hotelId) {
+  const currentParams = new URLSearchParams(window.location.search);
+  const detailsParams = new URLSearchParams();
+
+  detailsParams.set("id", hotelId);
+
+  ["check_in", "check_out", "guests"].forEach(function (key) {
+    const value = currentParams.get(key);
+    if (value) {
+      detailsParams.set(key, value);
+    }
+  });
+
+  return `hotel-details.html?${detailsParams.toString()}`;
 }
 
 function renderHotelCard(hotel) {
@@ -19,7 +36,7 @@ function renderHotelCard(hotel) {
         <p>${hotel.description || hotel.address}</p>
         <div class="price-row">
           <strong>${hotel.hotel_type}</strong>
-          <a href="hotel-details.html?id=${hotel.id}" class="section-link">View details</a>
+          <a href="${hotelDetailsUrl(hotel.id)}" class="section-link">View details</a>
         </div>
       </div>
     </article>
@@ -41,17 +58,90 @@ function renderHotels(hotels, containerId) {
   container.innerHTML = hotels.map(renderHotelCard).join("");
 }
 
+function filterHotelList(filters) {
+  const city = (filters.city || "").trim().toLowerCase();
+  const starRating = filters.starRating || "";
+  const hotelType = (filters.hotelType || "").trim().toLowerCase();
+  const guests = Number(filters.guests || 0);
+
+  return allHotels.filter(function (hotel) {
+    const matchesCity = !city || hotel.city.toLowerCase().includes(city);
+    const matchesRating = !starRating || String(hotel.star_rating) === starRating;
+    const matchesType = !hotelType || hotel.hotel_type.toLowerCase().includes(hotelType);
+    const rooms = roomsByHotelId[hotel.id] || [];
+    const matchesGuests = !guests || rooms.some(function (room) {
+      return room.is_active && room.available_rooms > 0 && room.capacity >= guests;
+    });
+
+    return matchesCity && matchesRating && matchesType && matchesGuests;
+  });
+}
+
+function currentUrlHotelFilters() {
+  const params = new URLSearchParams(window.location.search);
+
+  return {
+    city: params.get("city") || "",
+    starRating: params.get("star_rating") || "",
+    hotelType: params.get("hotel_type") || "",
+    checkIn: params.get("check_in") || "",
+    checkOut: params.get("check_out") || "",
+    guests: params.get("guests") || ""
+  };
+}
+
+function applyInitialHotelFilters() {
+  const filterForm = document.querySelector("#hotelFilterForm");
+  const message = document.querySelector("#hotelsMessage");
+  const filters = currentUrlHotelFilters();
+  const hasFilters = filters.city || filters.starRating || filters.hotelType || filters.guests;
+
+  if (!hasFilters) {
+    renderHotels(allHotels, "#hotelsGrid");
+    if (message) {
+      showMessage(message, `${allHotels.length} hotel(s) loaded.`, "success");
+    }
+    return;
+  }
+
+  if (filterForm) {
+    filterForm.city.value = filters.city;
+    filterForm.star_rating.value = filters.starRating;
+    filterForm.hotel_type.value = filters.hotelType;
+  }
+
+  const filtered = filterHotelList(filters);
+  renderHotels(filtered, "#hotelsGrid");
+
+  if (message) {
+    showMessage(
+      message,
+      filtered.length
+        ? `${filtered.length} hotel(s) found for your search.`
+        : "No hotels matched your search.",
+      filtered.length ? "success" : "error"
+    );
+  }
+}
+
 async function loadHotels() {
   const message = document.querySelector("#hotelsMessage");
 
   try {
     allHotels = await apiRequest("/hotels");
-    renderHotels(allHotels, "#hotelsGrid");
+    const roomEntries = await Promise.all(
+      allHotels.map(async function (hotel) {
+        try {
+          const rooms = await apiRequest(`/hotels/${hotel.id}/rooms`);
+          return [hotel.id, rooms];
+        } catch (error) {
+          return [hotel.id, []];
+        }
+      })
+    );
+    roomsByHotelId = Object.fromEntries(roomEntries);
+    applyInitialHotelFilters();
     renderHotels(allHotels.slice(0, 3), "#featuredHotels");
-
-    if (message) {
-      showMessage(message, `${allHotels.length} hotel(s) loaded.`, "success");
-    }
   } catch (error) {
     renderHotels([], "#hotelsGrid");
     renderHotels([], "#featuredHotels");
@@ -66,19 +156,48 @@ function filterHotels(event) {
   event.preventDefault();
 
   const form = event.target;
-  const city = form.city.value.trim().toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const city = form.city.value.trim();
   const starRating = form.star_rating.value;
-  const hotelType = form.hotel_type.value.trim().toLowerCase();
+  const hotelType = form.hotel_type.value.trim();
+  const guests = params.get("guests") || "";
 
-  const filtered = allHotels.filter(function (hotel) {
-    const matchesCity = !city || hotel.city.toLowerCase().includes(city);
-    const matchesRating = !starRating || String(hotel.star_rating) === starRating;
-    const matchesType = !hotelType || hotel.hotel_type.toLowerCase().includes(hotelType);
+  if (city) {
+    params.set("city", city);
+  } else {
+    params.delete("city");
+  }
+  if (starRating) {
+    params.set("star_rating", starRating);
+  } else {
+    params.delete("star_rating");
+  }
+  if (hotelType) {
+    params.set("hotel_type", hotelType);
+  } else {
+    params.delete("hotel_type");
+  }
+  window.history.replaceState(null, "", `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`);
 
-    return matchesCity && matchesRating && matchesType;
+  const filtered = filterHotelList({
+    city,
+    starRating,
+    hotelType,
+    guests
   });
 
   renderHotels(filtered, "#hotelsGrid");
+
+  const message = document.querySelector("#hotelsMessage");
+  if (message) {
+    showMessage(
+      message,
+      filtered.length
+        ? `${filtered.length} hotel(s) match your filters.`
+        : "No hotels matched your filters.",
+      filtered.length ? "success" : "error"
+    );
+  }
 }
 
 document.addEventListener("DOMContentLoaded", function () {
