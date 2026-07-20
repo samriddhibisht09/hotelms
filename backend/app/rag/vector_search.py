@@ -102,3 +102,5 @@ def search_chunks(query: str, top_k: int = 3, hotel_id: int | None = None) -> li
         }
         for chunk in ranked_chunks[:top_k]
     ]
+# 30 chunks retrive and also cosine distance
+#chunks and then keybord matching

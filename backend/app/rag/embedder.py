@@ -1,4 +1,4 @@
-from functools import lru_cache
+from functools import lru_cache  #remember result of the function so like reuseing the same file instead of loading it again and again
 
 from sentence_transformers import SentenceTransformer
 
@@ -18,4 +18,4 @@ def create_embedding(text: str) -> list[float]:
         raise ValueError("Text cannot be empty")
 
     embedding = get_embedding_model().encode(text.strip(), normalize_embeddings=True)
-    return embedding.tolist()
+    return embedding.tolist() #array to list

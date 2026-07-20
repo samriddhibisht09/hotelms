@@ -1,13 +1,13 @@
 from backend.app.db.session import SessionLocal
 from backend.app.models import Hotel
 from backend.app.rag.vector_search import search_chunks
-from backend.app.services.groq_service import ask_groq
+from backend.app.services.groq_service import ask_groq 
 
 
 FALLBACK_ANSWER = "I don't have enough information about that yet."
 
 
-def _clean_history(history: list[dict] | None, max_messages: int = 6) -> list[dict]:
+def _clean_history(history: list[dict] | None, max_messages: int = 6) -> list[dict]:  #last 6 messages in the history 
     if not history:
         return []
 

@@ -5,12 +5,34 @@ const searchForm = document.querySelector("#hotelSearchForm");
 const searchMessage = document.querySelector("#searchMessage");
 const checkInInput = document.querySelector("#checkInInput");
 const checkOutInput = document.querySelector("#checkOutInput");
-const CHAT_SUGGESTIONS = [
-  "What is the cancellation policy?",
-  "Are pets allowed?",
-  "What amenities are available?",
-  "What is the check-in time?"
-];
+let selectedChatHotelId = null;
+let selectedChatHotelName = "";
+const CHAT_SUGGESTIONS_BY_ROLE = {
+  customer: [
+    "Find hotels in Goa",
+    "My bookings",
+    "What is the cancellation policy?",
+    "Recommend a stay"
+  ],
+  hotel_owner: [
+    "Today's check-ins",
+    "Occupancy",
+    "Revenue summary",
+    "Hotel documents"
+  ],
+  admin: [
+    "Platform summary",
+    "Search users",
+    "Booking trends",
+    "Failed indexing"
+  ]
+};
+
+function currentChatSuggestions() {
+  const user = typeof getSavedUser === "function" ? getSavedUser() : null;
+  const role = user && user.role ? user.role : "customer";
+  return CHAT_SUGGESTIONS_BY_ROLE[role] || CHAT_SUGGESTIONS_BY_ROLE.customer;
+}
 
 function getTodayDate() {
   return new Date().toISOString().split("T")[0];
@@ -49,7 +71,37 @@ function createChatMessage(messagesElement, message, type) {
 }
 
 function createAssistantDataView(messagesElement, response) {
-  if (!response || !Array.isArray(response.data) || !response.data.length) {
+  if (!response || response.data === null || response.data === undefined) {
+    return;
+  }
+
+  if ((response.type === "metric_summary" || response.type === "booking_count") && !Array.isArray(response.data)) {
+    const metricGrid = document.createElement("div");
+    metricGrid.className = "ai-metric-grid";
+
+    const metricData = response.type === "booking_count" && response.data.by_status
+      ? { total: response.data.total, ...response.data.by_status }
+      : response.data;
+
+    Object.keys(metricData).forEach(function (key) {
+      const card = document.createElement("div");
+      const label = document.createElement("span");
+      const value = document.createElement("strong");
+
+      card.className = "ai-metric-card";
+      label.textContent = key.replace(/_/g, " ");
+      value.textContent = String(metricData[key]);
+      card.appendChild(label);
+      card.appendChild(value);
+      metricGrid.appendChild(card);
+    });
+
+    messagesElement.appendChild(metricGrid);
+    messagesElement.scrollTop = messagesElement.scrollHeight;
+    return;
+  }
+
+  if (!Array.isArray(response.data) || !response.data.length) {
     return;
   }
 
@@ -63,10 +115,19 @@ function createAssistantDataView(messagesElement, response) {
     const title = document.createElement("strong");
     const meta = document.createElement("span");
 
-    if (response.type === "hotel_search") {
+    if (response.type === "hotels") {
       title.textContent = item.name || "Hotel";
-      meta.textContent = `${item.city || ""}${item.star_rating ? ` | ${item.star_rating} star` : ""}${item.min_price ? ` | from Rs. ${Math.round(item.min_price)}` : ""}`;
-    } else if (response.type === "booking_list") {
+      meta.textContent = `${item.city || ""}${item.star_rating ? ` | ${item.star_rating} star` : ""}${item.min_price ? ` | from Rs. ${Math.round(item.min_price)}` : ""}${item.revenue ? ` | revenue Rs. ${Math.round(item.revenue)}` : ""}`;
+      if (item.id) {
+        row.tabIndex = 0;
+        row.setAttribute("role", "button");
+        row.addEventListener("click", function () {
+          selectedChatHotelId = item.id;
+          selectedChatHotelName = item.name || "Selected hotel";
+          updateSelectedHotelContext();
+        });
+      }
+    } else if (response.type === "bookings") {
       title.textContent = `Booking #${item.id} | ${item.hotel_name || "Hotel"}`;
       meta.textContent = `${item.check_in_date || ""} to ${item.check_out_date || ""} | ${item.status || ""} | Rs. ${Math.round(item.total_price || 0)}`;
     } else if (response.type === "room_list") {
@@ -78,6 +139,15 @@ function createAssistantDataView(messagesElement, response) {
     } else if (response.type === "review_list") {
       title.textContent = `${item.rating || "-"} star review`;
       meta.textContent = item.comment || "No comment added.";
+    } else if (response.type === "document_list") {
+      title.textContent = item.title || item.filename || "Document";
+      meta.textContent = `${item.hotel_name || ""} | ${item.document_type || ""} | ${item.has_extracted_text ? "indexed text available" : "no extracted text"}`;
+    } else if (response.type === "coupon_list") {
+      title.textContent = item.code || "Coupon";
+      meta.textContent = `${item.discount_type || ""} | ${item.discount_value || 0} | valid to ${item.valid_to || ""}`;
+    } else if (response.type === "chart_data") {
+      title.textContent = item.date || "Trend";
+      meta.textContent = `bookings ${item.bookings || 0} | cancelled ${item.cancelled || 0}`;
     } else {
       title.textContent = item.name || item.title || `Item #${item.id || ""}`;
       meta.textContent = item.description || "";
@@ -89,6 +159,71 @@ function createAssistantDataView(messagesElement, response) {
   });
 
   messagesElement.appendChild(dataElement);
+  messagesElement.scrollTop = messagesElement.scrollHeight;
+}
+
+function updateSelectedHotelFromResponse(response) {
+  if (!response || !response.data || Array.isArray(response.data)) {
+    return;
+  }
+
+  const selectedId = response.data.selected_hotel_id || response.data.hotel_id;
+  const selectedHotel = response.data.hotel || {};
+
+  if (selectedId) {
+    selectedChatHotelId = Number(selectedId);
+    selectedChatHotelName = selectedHotel.name || selectedChatHotelName || "Selected hotel";
+    updateSelectedHotelContext();
+  }
+}
+
+function updateSelectedHotelContext() {
+  const context = document.querySelector("#selectedHotelContext");
+
+  if (!context) {
+    return;
+  }
+
+  if (!selectedChatHotelId) {
+    context.hidden = true;
+    context.textContent = "";
+    return;
+  }
+
+  context.hidden = false;
+  context.textContent = selectedChatHotelName ? `Selected: ${selectedChatHotelName}` : "Hotel selected";
+}
+
+function createConfirmationPanel(messagesElement, response, onConfirm) {
+  if (response.type !== "confirmation_required" || !response.confirmation_token) {
+    return;
+  }
+
+  const panel = document.createElement("div");
+  const confirmButton = document.createElement("button");
+  const cancelButton = document.createElement("button");
+
+  panel.className = "ai-confirmation-panel";
+  confirmButton.type = "button";
+  confirmButton.className = "btn btn-accent";
+  confirmButton.textContent = "Confirm";
+  cancelButton.type = "button";
+  cancelButton.className = "btn btn-ghost";
+  cancelButton.textContent = "Cancel";
+
+  confirmButton.addEventListener("click", function () {
+    confirmButton.disabled = true;
+    cancelButton.disabled = true;
+    onConfirm(response.confirmation_token);
+  });
+
+  cancelButton.addEventListener("click", function () {
+    panel.remove();
+  });
+
+  panel.appendChild(confirmButton);
+  panel.appendChild(cancelButton);
+  messagesElement.appendChild(panel);
   messagesElement.scrollTop = messagesElement.scrollHeight;
 }
 
@@ -111,6 +246,10 @@ function updateChatSuggestions(container, suggestions, input) {
 }
 
 function currentChatHotelId() {
+  if (selectedChatHotelId) {
+    return selectedChatHotelId;
+  }
+
   const pageName = window.location.pathname.split("/").pop() || "index.html";
 
   if (pageName !== "hotel-details.html") {
@@ -149,6 +288,30 @@ async function sendGlobalChatMessage(question, history = []) {
   return response.json();
 }
 
+async function confirmAssistantAction(confirmationToken) {
+  const baseUrl = typeof API_BASE_URL === "string" ? API_BASE_URL : "";
+  const headers = {
+    "Content-Type": "application/json"
+  };
+  const token = typeof getToken === "function" ? getToken() : null;
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${baseUrl}/ai/assistant/confirm`, {
+    method: "POST",
+    headers: headers,
+    body: JSON.stringify({ confirmation_token: confirmationToken })
+  });
+
+  if (!response.ok) {
+    throw new Error("AI confirmation request failed");
+  }
+
+  return response.json();
+}
+
 function createStayNestChatWidget() {
   if (document.querySelector("#staynestChatWidget")) {
     return;
@@ -168,6 +331,7 @@ function createStayNestChatWidget() {
         <div>
           <p class="eyebrow">StayNest AI</p>
           <h2>Ask about your stay</h2>
+          <p class="ai-selected-context" id="selectedHotelContext" hidden></p>
         </div>
         <button class="ai-widget-close" type="button" aria-label="Close StayNest AI">Close</button>
       </div>
@@ -177,14 +341,22 @@ function createStayNestChatWidget() {
         </div>
       </div>
       <div class="ai-suggestions" aria-label="Suggested questions">
-        ${CHAT_SUGGESTIONS.map(function (question) {
+        ${currentChatSuggestions().map(function (question) {
           return `<button type="button" data-ai-suggestion="${question}">${question.replace("What is the ", "").replace("?", "")}</button>`;
         }).join("")}
       </div>
       <form class="ai-chat-form" id="aiChatForm">
         <label class="sr-only" for="aiChatInput">Ask StayNest AI</label>
         <input type="text" id="aiChatInput" placeholder="Ask StayNest AI..." autocomplete="off" required>
+        <button class="ai-voice-button" id="aiVoiceStart" type="button" aria-label="Ask with your voice" title="Ask with your voice">
+          <span class="ai-microphone-icon" aria-hidden="true"></span>
+          <span class="ai-voice-button-text sr-only">Microphone</span>
+        </button>
         <button class="btn btn-accent" id="aiChatSend" type="submit">Send</button>
+        <div class="ai-voice-feedback" aria-live="polite">
+          <span id="aiVoiceStatus"></span>
+          <button class="ai-stop-speaking" id="aiVoiceStop" type="button" hidden>Stop speaking</button>
+        </div>
       </form>
     </div>
   `;
@@ -197,10 +369,174 @@ function createStayNestChatWidget() {
   const form = widget.querySelector("#aiChatForm");
   const input = widget.querySelector("#aiChatInput");
   const sendButton = widget.querySelector("#aiChatSend");
+  const voiceButton = widget.querySelector("#aiVoiceStart");
+  const voiceButtonText = widget.querySelector(".ai-voice-button-text");
+  const voiceStatus = widget.querySelector("#aiVoiceStatus");
+  const stopSpeakingButton = widget.querySelector("#aiVoiceStop");
   const messages = widget.querySelector("#aiChatMessages");
   const suggestions = widget.querySelector(".ai-suggestions");
   const suggestionButtons = widget.querySelectorAll("[data-ai-suggestion]");
   const conversationHistory = [];
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+  let recognitionState = "idle";
+  let isSendingMessage = false;
+
+  function setVoiceState(state, message = "") {
+    recognitionState = state;
+    voiceStatus.textContent = message;
+    voiceButton.classList.toggle("is-listening", state === "listening");
+    voiceButton.classList.toggle("is-processing", state === "processing");
+    voiceButtonText.textContent = state === "listening" ? "Listening" : "Microphone";
+    voiceButton.setAttribute("aria-label", state === "listening" ? "Listening for your question" : "Ask with your voice");
+    voiceButton.disabled = !recognition || state === "listening" || state === "processing" || isSendingMessage;
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    stopSpeakingButton.hidden = true;
+  }
+
+  // Text-to-speech: only microphone-originated answers are read aloud.
+  function speakAnswer(answer) {
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      voiceStatus.textContent = "Spoken answers are not supported in this browser.";
+      return;
+    }
+
+    if (recognition && recognitionState === "listening") {
+      recognition.abort();
+    }
+
+    stopSpeaking();
+    const utterance = new SpeechSynthesisUtterance(answer);
+    utterance.lang = "en-IN";
+    utterance.onstart = function () {
+      stopSpeakingButton.hidden = false;
+    };
+    utterance.onend = function () {
+      stopSpeakingButton.hidden = true;
+    };
+    utterance.onerror = function () {
+      stopSpeakingButton.hidden = true;
+      voiceStatus.textContent = "The answer could not be read aloud.";
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  // Existing text chatbot pipeline: every question still uses /ai/assistant once.
+  async function submitChatQuestion(question, askedByVoice = false) {
+    const trimmedQuestion = question.trim();
+
+    if (!trimmedQuestion || isSendingMessage) {
+      return;
+    }
+
+    isSendingMessage = true;
+    stopSpeaking();
+    createChatMessage(messages, trimmedQuestion, "user");
+    input.value = "";
+    sendButton.disabled = true;
+    setVoiceState(askedByVoice ? "processing" : "idle", askedByVoice ? "Processing..." : "");
+
+    const typingMessage = createChatMessage(messages, "StayNest AI is typing...", "typing");
+
+    try {
+      const data = await sendGlobalChatMessage(trimmedQuestion, conversationHistory.slice(-6));
+      typingMessage.remove();
+      const answer = data.message || data.answer || "Sorry, something went wrong.";
+      updateSelectedHotelFromResponse(data);
+      createChatMessage(messages, answer, "bot");
+      createAssistantDataView(messages, data);
+      createConfirmationPanel(messages, data, async function (confirmationToken) {
+        try {
+          const confirmation = await confirmAssistantAction(confirmationToken);
+          createChatMessage(messages, confirmation.message || "Action completed.", "bot");
+          createAssistantDataView(messages, confirmation);
+        } catch (error) {
+          createChatMessage(messages, "Sorry, something went wrong.", "bot");
+        }
+      });
+      updateChatSuggestions(suggestions, data.suggestions, input);
+      conversationHistory.push({ role: "user", content: trimmedQuestion });
+      conversationHistory.push({ role: "assistant", content: answer });
+      if (conversationHistory.length > 8) {
+        conversationHistory.splice(0, conversationHistory.length - 8);
+      }
+      if (askedByVoice) {
+        speakAnswer(answer);
+      }
+    } catch (error) {
+      typingMessage.remove();
+      createChatMessage(messages, "Sorry, something went wrong.", "bot");
+      if (askedByVoice) {
+        voiceStatus.textContent = "Your question could not be processed. Please try again.";
+      }
+    } finally {
+      isSendingMessage = false;
+      sendButton.disabled = false;
+      setVoiceState("idle", voiceStatus.textContent === "Processing..." ? "" : voiceStatus.textContent);
+      input.focus();
+    }
+  }
+
+  // Speech-to-text: Web Speech API fills the existing input, then uses the same sender.
+  function startVoiceRecognition() {
+    if (!recognition || recognitionState !== "idle" || isSendingMessage) {
+      return;
+    }
+
+    stopSpeaking();
+    input.value = "";
+    setVoiceState("listening", "Listening...");
+
+    try {
+      recognition.start();
+    } catch (error) {
+      setVoiceState("idle", "Voice recognition is already active. Please try again.");
+    }
+  }
+
+  if (recognition) {
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = function (event) {
+      const transcript = event.results[0][0].transcript.trim();
+      if (!transcript) {
+        setVoiceState("idle", "No speech was detected. Please try again.");
+        return;
+      }
+
+      input.value = transcript;
+      setVoiceState("processing", "Processing...");
+      submitChatQuestion(transcript, true);
+    };
+
+    recognition.onerror = function (event) {
+      const errorMessages = {
+        "not-allowed": "Microphone permission was denied. Allow microphone access and try again.",
+        "service-not-allowed": "Voice recognition is blocked by the browser.",
+        "no-speech": "No speech was detected. Please try again.",
+        "audio-capture": "No working microphone was found.",
+        network: "Voice recognition is temporarily unavailable. Check your connection."
+      };
+      setVoiceState("idle", errorMessages[event.error] || "Voice recognition failed. Please try again.");
+    };
+
+    recognition.onend = function () {
+      if (recognitionState === "listening") {
+        setVoiceState("idle", "No speech was detected. Please try again.");
+      }
+    };
+  } else {
+    voiceButton.title = "Voice input is not supported in this browser";
+    setVoiceState("idle", "Voice input is unavailable in this browser.");
+  }
 
   function openChat() {
     panel.hidden = false;
@@ -210,6 +546,10 @@ function createStayNestChatWidget() {
   }
 
   function closeChat() {
+    if (recognition && recognitionState === "listening") {
+      recognition.abort();
+    }
+    stopSpeaking();
     panel.hidden = true;
     widget.classList.remove("is-open");
     toggle.setAttribute("aria-expanded", "false");
@@ -225,6 +565,8 @@ function createStayNestChatWidget() {
   });
 
   closeButton.addEventListener("click", closeChat);
+  voiceButton.addEventListener("click", startVoiceRecognition);
+  stopSpeakingButton.addEventListener("click", stopSpeaking);
 
   suggestionButtons.forEach(function (button) {
     button.addEventListener("click", function () {
@@ -235,38 +577,7 @@ function createStayNestChatWidget() {
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
-
-    const question = input.value.trim();
-
-    if (!question) {
-      return;
-    }
-
-    createChatMessage(messages, question, "user");
-    input.value = "";
-    sendButton.disabled = true;
-
-    const typingMessage = createChatMessage(messages, "StayNest AI is typing...", "typing");
-
-    try {
-      const data = await sendGlobalChatMessage(question, conversationHistory.slice(-6));
-      typingMessage.remove();
-      const answer = data.message || data.answer || "Sorry, something went wrong.";
-      createChatMessage(messages, answer, "bot");
-      createAssistantDataView(messages, data);
-      updateChatSuggestions(suggestions, data.suggestions, input);
-      conversationHistory.push({ role: "user", content: question });
-      conversationHistory.push({ role: "assistant", content: answer });
-      if (conversationHistory.length > 8) {
-        conversationHistory.splice(0, conversationHistory.length - 8);
-      }
-    } catch (error) {
-      typingMessage.remove();
-      createChatMessage(messages, "Sorry, something went wrong.", "bot");
-    } finally {
-      sendButton.disabled = false;
-      input.focus();
-    }
+    submitChatQuestion(input.value, false);
   });
 }
 

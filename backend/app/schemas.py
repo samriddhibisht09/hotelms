@@ -282,3 +282,9 @@ class AssistantResponse(BaseModel):
     message: str
     data: Any = None
     suggestions: list[str] = Field(default_factory=list)
+    pending_action: Optional[dict[str, Any]] = None
+    confirmation_token: Optional[str] = None
+
+
+class AssistantConfirmRequest(BaseModel):
+    confirmation_token: str = Field(..., min_length=1)

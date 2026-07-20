@@ -8,8 +8,8 @@ from backend.app.core.security import ALGORITHM, SECRET_KEY
 from backend.app.db.session import get_db
 from backend.app.models import User
 from backend.app.rag.rag_service import get_rag_answer
-from backend.app.schemas import AssistantRequest, AssistantResponse, TravelPlannerRequest, TravelPlannerResponse
-from backend.app.services.ai_agent import handle_assistant_message
+from backend.app.schemas import AssistantConfirmRequest, AssistantRequest, AssistantResponse, TravelPlannerRequest, TravelPlannerResponse
+from backend.app.services.ai_agent import confirm_assistant_action, handle_assistant_message
 from backend.app.services.travel_planner_service import generate_travel_plan
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -83,6 +83,15 @@ def chat_with_assistant(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/assistant/confirm", response_model=AssistantResponse)
+def confirm_assistant_write_action(
+    payload: AssistantConfirmRequest,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+):
+    return confirm_assistant_action(db, payload.confirmation_token, current_user)
 
 
 @router.post("/travel-planner", response_model=TravelPlannerResponse)
