@@ -131,6 +131,8 @@ def upload_hotel_document(
                 document.extracted_text,
                 hotel_id=document.hotel_id,
                 document_id=document.id,
+                document_type=document.document_type,
+                policy_category=document.document_type,
             )
         except Exception:
             # Upload should still succeed even if indexing temporarily fails.

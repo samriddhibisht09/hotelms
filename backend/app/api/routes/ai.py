@@ -78,6 +78,7 @@ def chat_with_assistant(
             current_user=current_user,
             hotel_id=payload.hotel_id,
             history=[message.model_dump() for message in payload.history],
+            context=payload.context.model_dump() if payload.context else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

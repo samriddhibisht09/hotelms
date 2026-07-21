@@ -31,7 +31,7 @@ def index_documents() -> None:
 
     with SessionLocal() as db:
         for document in documents:
-            index_text(db, document["source"], document["text"])
+            index_text(db, document["source"], document["text"], document_type="global_policy", policy_category="staynest", replace_existing=True)
 
         for hotel_document in db.query(HotelDocument).order_by(HotelDocument.id).all():
             text = get_uploaded_document_text(hotel_document)
@@ -48,6 +48,9 @@ def index_documents() -> None:
                 text,
                 hotel_id=hotel_document.hotel_id,
                 document_id=hotel_document.id,
+                document_type=hotel_document.document_type,
+                policy_category=hotel_document.document_type,
+                replace_existing=True,
             )
 
     print("Documents indexed successfully")

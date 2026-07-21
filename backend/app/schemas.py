@@ -271,10 +271,19 @@ class AssistantMessage(BaseModel):
     content: str = Field(..., min_length=1)
 
 
+class AssistantContext(BaseModel):
+    session_id: Optional[str] = None
+    hotel_id: Optional[int] = Field(default=None, gt=0)
+    hotel_name: Optional[str] = None
+    room_id: Optional[int] = Field(default=None, gt=0)
+    room_name: Optional[str] = None
+
+
 class AssistantRequest(BaseModel):
     question: str = Field(..., min_length=1)
     hotel_id: Optional[int] = Field(default=None, gt=0)
     history: list[AssistantMessage] = Field(default_factory=list)
+    context: Optional[AssistantContext] = None
 
 
 class AssistantResponse(BaseModel):
@@ -284,6 +293,12 @@ class AssistantResponse(BaseModel):
     suggestions: list[str] = Field(default_factory=list)
     pending_action: Optional[dict[str, Any]] = None
     confirmation_token: Optional[str] = None
+    intent: Optional[str] = None
+    status: str = "answered"
+    missing_fields: list[str] = Field(default_factory=list)
+    options: list[Any] = Field(default_factory=list)
+    booking_summary: Optional[dict[str, Any]] = None
+    action_token: Optional[str] = None
 
 
 class AssistantConfirmRequest(BaseModel):

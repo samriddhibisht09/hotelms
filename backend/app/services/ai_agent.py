@@ -9,11 +9,16 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.app.api.routes.bookings import cancel_booking, complete_finished_bookings
+from backend.app.api.routes.reviews import create_review
 from backend.app.models import Booking, Coupon, DocumentChunk, Hotel, HotelDocument, Review, Room, User
 from backend.app.rag.rag_service import get_rag_answer
+from backend.app.schemas import BookingCreate, ReviewCreate
 from backend.app.services.assistant_confirmation import consume_confirmation, create_confirmation
+from backend.app.services.assistant_actions import ACTION_HANDLERS
+from backend.app.services.assistant_state import clear_action_state, get_action_state, state_key
+from backend.app.services.booking_service import create_booking_record
 from backend.app.services.groq_service import ask_groq
-from backend.app.services.intent_detector import detect_intent
+from backend.app.services.intent_detector import detect_intent, extract_entities
 
 logger = logging.getLogger(__name__)
 CONFIDENCE_THRESHOLD = 0.65
@@ -65,6 +70,8 @@ CUSTOMER_INTENTS = {
     "HOTEL_AMENITIES",
     "SHOW_ROOMS",
     "BOOK_ROOM",
+    "ADD_REVIEW",
+    "APPLY_COUPON",
     "CANCEL_BOOKING",
     "LIST_COUPONS",
     "SHOW_REVIEWS",
@@ -938,13 +945,80 @@ def handle_assistant_message(
     current_user: User | None = None, #not logged in 
     hotel_id: int | None = None,
     history: list[dict] | None = None,
+    context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     role = current_user.role if current_user else "anonymous"
-    detection = detect_intent(message, history, role=role)
+    context = context or {}
+    conversation_key = state_key(current_user.id if current_user else None, context.get("session_id"))
+    compact_message = " ".join(message.lower().replace("?", " ").split())
+    if compact_message in {"cancel", "stop", "start over", "never mind", "nevermind"}:
+        clear_action_state(conversation_key)
+        logger.info("assistant action_cancelled user_id=%s", current_user.id if current_user else None)
+        return {
+            **_response("action_cancelled", "Okay, I cancelled the current action."),
+            "intent": None,
+            "status": "cancelled",
+        }
+
+    active_state = get_action_state(conversation_key)
+    if compact_message in {"confirm booking", "confirm review"} and active_state and active_state.get("entities", {}).get("pending_token"):
+        return confirm_assistant_action(db, active_state["entities"]["pending_token"], current_user)
+
+    if active_state and active_state.get("intent") in ACTION_HANDLERS:
+        detection = {
+            "intent": active_state["intent"],
+            "source": "structured",
+            "entities": extract_entities(message),
+            "confidence": 1.0,
+        }
+    else:
+        detection = detect_intent(message, history, role=role)
     intent = detection["intent"]
     source = detection.get("source", "unknown") #strucutred 
     confidence = float(detection.get("confidence", 0.0) or 0.0)
     entities = detection.get("entities", {})
+    if active_state and active_state.get("intent") == "BOOK_ROOM":
+        next_missing = (active_state.get("missing_fields") or [None])[0]
+        bare_reply = message.strip().lower()
+        if next_missing == "guest_count" and not entities.get("guest_count"):
+            number_words = {
+                "one": 1, "two": 2, "three": 3, "four": 4,
+                "five": 5, "six": 6, "seven": 7, "eight": 8,
+            }
+            if bare_reply.isdigit():
+                entities["guest_count"] = int(bare_reply)
+            elif bare_reply in number_words:
+                entities["guest_count"] = number_words[bare_reply]
+    if (
+        active_state
+        and active_state.get("intent") == "BOOK_ROOM"
+        and active_state.get("missing_fields", [None])[0] == "check_out"
+        and entities.get("check_in")
+        and not entities.get("check_out")
+    ):
+        entities["check_out"] = entities.pop("check_in")
+    if context.get("hotel_id") or hotel_id:
+        entities.setdefault("hotel_id", context.get("hotel_id") or hotel_id)
+    if context.get("hotel_name"):
+        entities.setdefault("hotel_name", context["hotel_name"])
+    if context.get("room_id"):
+        entities.setdefault("room_id", context["room_id"])
+
+    if active_state and active_state.get("intent") in ACTION_HANDLERS and source != "conversational":
+        intent = active_state["intent"]
+        source = "structured"
+        confidence = 1.0
+
+    if intent in ACTION_HANDLERS:
+        logger.info(
+            "assistant action_route intent=%s user_id=%s hotel_id=%s room_id=%s missing_fields=%s",
+            intent,
+            current_user.id if current_user else None,
+            entities.get("hotel_id"),
+            entities.get("room_id"),
+            active_state.get("missing_fields", []) if active_state else [],
+        )
+        return ACTION_HANDLERS[intent](db, current_user, entities, conversation_key, message)
 
     if intent == "LIST_HOTELS" and (not current_user or current_user.role != "admin"):
         intent = "SEARCH_HOTELS"  ###
@@ -1052,5 +1126,39 @@ def confirm_assistant_action(db: Session, token: str, current_user: User | None)
         except HTTPException as exc:
             return _response("action_error", str(exc.detail))
         return _response("action_success", result.get("message", "Booking cancelled successfully."))
+
+    if pending["action"] == "BOOK_ROOM":
+        try:
+            booking_data = BookingCreate.model_validate(pending["parameters"])
+            booking = create_booking_record(db, current_user, booking_data)
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            logger.info("assistant action_failed intent=BOOK_ROOM user_id=%s detail=%s", current_user.id, detail)
+            return {
+                **_response("action_error", str(detail)),
+                "intent": "BOOK_ROOM",
+                "status": "error",
+            }
+        clear_action_state(state_key(current_user.id, None))
+        summary = _booking_summary(booking)
+        logger.info("assistant action_completed intent=BOOK_ROOM user_id=%s booking_id=%s", current_user.id, booking.id)
+        return {
+            **_response("action_success", f"Booking #{booking.id} was created successfully.", summary),
+            "intent": "BOOK_ROOM",
+            "status": "completed",
+            "booking_summary": summary,
+        }
+
+    if pending["action"] == "ADD_REVIEW":
+        try:
+            review_data = ReviewCreate.model_validate(pending["parameters"])
+            review = create_review(review_data, db=db, current_user=current_user)
+        except (HTTPException, ValueError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            return {**_response("action_error", str(detail)), "intent": "ADD_REVIEW", "status": "error"}
+        clear_action_state(state_key(current_user.id, None))
+        data = {"id": review.id, "booking_id": review.booking_id, "hotel_id": review.hotel_id, "rating": review.rating, "comment": review.comment}
+        logger.info("assistant action_completed intent=ADD_REVIEW user_id=%s review_id=%s", current_user.id, review.id)
+        return {**_response("action_success", f"Review #{review.id} was submitted successfully.", data), "intent": "ADD_REVIEW", "status": "completed"}
 
     return _response("action_error", "This action is not supported yet. No action was taken.")

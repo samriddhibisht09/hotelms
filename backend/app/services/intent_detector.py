@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
@@ -90,6 +91,8 @@ ALLOWED_INTENTS = {
     "HOTEL_AMENITIES",
     "SHOW_ROOMS",
     "BOOK_ROOM",
+    "ADD_REVIEW",
+    "APPLY_COUPON",
     "CANCEL_BOOKING",
     "CREATE_HOTEL",
     "UPDATE_HOTEL",
@@ -204,6 +207,55 @@ def _extract_basic_entities(message: str) -> dict[str, Any]:
     if email_match:
         entities["email"] = email_match.group(0)
 
+    rating_match = re.search(r"\b([1-5])\s*(?:star|stars)\b", lowered)
+    if rating_match:
+        entities["rating"] = int(rating_match.group(1))
+
+    coupon_match = re.search(r"\b(?:coupon|code)\s+([a-z0-9_-]{3,30})\b", message, re.IGNORECASE)
+    if coupon_match:
+        entities["coupon_code"] = coupon_match.group(1).upper()
+
+    guest_match = re.search(r"\b(?:for\s+)?(\d+)\s+(?:guest|guests|people|persons|adults?)\b", lowered)
+    if guest_match:
+        entities["guest_count"] = int(guest_match.group(1))
+    else:
+        word_guest_match = re.search(r"\b(?:for\s+)?(one|two|three|four|five|six|seven|eight)\s+(?:guest|guests|people|persons|adults?)\b", lowered)
+        if word_guest_match:
+            entities["guest_count"] = {
+                "one": 1, "two": 2, "three": 3, "four": 4,
+                "five": 5, "six": 6, "seven": 7, "eight": 8,
+            }[word_guest_match.group(1)]
+
+    room_id_match = re.search(r"\broom\s*(?:id|#)?\s*(\d+)\b", lowered)
+    if room_id_match:
+        entities["room_id"] = int(room_id_match.group(1))
+
+    iso_dates = re.findall(r"\b(20\d{2}-\d{2}-\d{2})\b", lowered)
+    parsed_dates: list[date] = []
+    for raw_date in iso_dates[:2]:
+        try:
+            parsed_dates.append(date.fromisoformat(raw_date))
+        except ValueError:
+            pass
+    month_dates = re.findall(
+        r"\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(20\d{2}))?\b",
+        lowered,
+    )
+    for day_text, month_text, year_text in month_dates[:2]:
+        try:
+            month = datetime.strptime(month_text[:3], "%b").month
+            year = int(year_text) if year_text else date.today().year
+            candidate = date(year, month, int(day_text))
+            if not year_text and candidate < date.today():
+                candidate = date(year + 1, month, int(day_text))
+            parsed_dates.append(candidate)
+        except ValueError:
+            pass
+    if parsed_dates:
+        entities["check_in"] = parsed_dates[0].isoformat()
+    if len(parsed_dates) > 1:
+        entities["check_out"] = parsed_dates[1].isoformat()
+
     return entities
 
 
@@ -220,6 +272,11 @@ def _selection_hotel_name(message: str) -> str | None:
     return name if len(name) >= 3 else None
 
 
+def extract_entities(message: str) -> dict[str, Any]:
+    """Extract deterministic entities without calling the remote classifier."""
+    return _extract_basic_entities(message)
+
+
 def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, Any]:
     lowered = message.lower()
     compact = re.sub(r"[^a-z0-9\s]", " ", lowered)
@@ -229,7 +286,7 @@ def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, An
     if compact in {"hi", "hello", "hey", "good morning", "good afternoon", "good evening"}:
         return {"intent": "GREETING", "source": "conversational", "entities": entities, "confidence": 0.98}
 
-    if compact in {"ok", "okay", "thanks", "thank you", "great", "cool", "got it", "bye"}:
+    if compact in {"ok", "okay", "thanks", "thank you", "great", "cool", "got it", "fine", "yes", "no", "bye"}:
         return {"intent": "ACKNOWLEDGEMENT", "source": "conversational", "entities": entities, "confidence": 0.98}
 
     if compact in {"how are you", "what can you do", "who are you"}:
@@ -246,6 +303,21 @@ def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, An
     booking_words = ("booking", "bookings", "reservation", "reservations")
     owner_words = ("my hotel", "my hotels", "as a hotel owner", "received")
     count_words = ("how many", "number of", "count", "total")
+
+    if re.search(r"\b(book|reserve)\b", lowered) and not re.search(r"\b(?:booking history|bookings|booking status)\b", lowered):
+        return {"intent": "BOOK_ROOM", "source": "structured", "entities": entities, "confidence": 0.97}
+
+    if re.search(r"\b(?:add|write|submit|leave)\b.*\breview\b", lowered):
+        return {"intent": "ADD_REVIEW", "source": "structured", "entities": entities, "confidence": 0.95}
+
+    if re.search(r"\b(?:apply|use|validate|check)\b.*\b(?:coupon|code)\b", lowered):
+        return {"intent": "APPLY_COUPON", "source": "structured", "entities": entities, "confidence": 0.95}
+
+    if ("best" in lowered or "highest" in lowered) and ("rating" in lowered or "rated" in lowered):
+        return {"intent": "RECOMMEND_HOTELS", "source": "structured", "entities": entities, "confidence": 0.94}
+
+    if "cancel" in lowered and any(word in lowered for word in booking_words):
+        return {"intent": "CANCEL_BOOKING", "source": "structured", "entities": entities, "confidence": 0.96}
 
     if any(word in lowered for word in booking_words) and any(word in lowered for word in count_words):
         intent = "OWNER_BOOKING_COUNT" if role == "hotel_owner" or any(phrase in lowered for phrase in owner_words) else "COUNT_BOOKINGS"
@@ -288,7 +360,7 @@ def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, An
     if "my hotel" in lowered or "my hotels" in lowered:
         return {"intent": "LIST_MY_HOTELS", "source": "structured", "entities": entities, "confidence": 0.9}
 
-    if "hotel" in lowered and any(word in lowered for word in ("list", "all")):
+    if "hotel" in lowered and re.search(r"\b(?:list|all)\b", lowered):
         return {"intent": "LIST_HOTELS", "source": "structured", "entities": entities, "confidence": 0.85}
 
     if any(phrase in lowered for phrase in ("manager dashboard", "owner dashboard", "operation summary", "operations summary")):
@@ -330,9 +402,6 @@ def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, An
 
     if "booking" in lowered and any(word in lowered for word in ("show", "list", "my", "view", "upcoming")):
         return {"intent": "SHOW_BOOKINGS", "source": "structured", "entities": entities, "confidence": 0.9}
-
-    if "cancel" in lowered and "booking" in lowered:
-        return {"intent": "CANCEL_BOOKING", "source": "structured", "entities": entities, "confidence": 0.95}
 
     if "review" in lowered or "rating" in lowered:
         return {"intent": "SHOW_REVIEWS", "source": "structured", "entities": entities, "confidence": 0.85}
@@ -377,6 +446,21 @@ def detect_intent(message: str, history: list[dict] | None = None, role: str = "
     Groq is used for flexible language understanding, but a deterministic
     fallback keeps the assistant useful if the model is temporarily unavailable.
     """
+    compact = re.sub(r"[^a-z0-9\s]", " ", message.lower())
+    compact = re.sub(r"\s+", " ", compact).strip()
+    if compact in {"can i cancel it", "cancel it"}:
+        prior_text = " ".join(str(item.get("content", "")) for item in (history or [])[-4:])
+        prior_entities = _extract_basic_entities(prior_text)
+        if prior_entities.get("booking_id"):
+            return {
+                "intent": "CANCEL_BOOKING",
+                "source": "structured",
+                "entities": {"booking_id": prior_entities["booking_id"]},
+                "missing_fields": [],
+                "requires_confirmation": True,
+                "confidence": 0.9,
+            }
+
     rule_result = _rule_based_detection(message, role)
     if rule_result.get("force_clarification"):
         return {

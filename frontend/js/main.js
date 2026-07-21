@@ -7,6 +7,11 @@ const checkInInput = document.querySelector("#checkInInput");
 const checkOutInput = document.querySelector("#checkOutInput");
 let selectedChatHotelId = null;
 let selectedChatHotelName = "";
+let selectedChatRoomId = null;
+let selectedChatRoomName = "";
+const chatSessionId = window.crypto && window.crypto.randomUUID
+  ? window.crypto.randomUUID()
+  : `chat-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const CHAT_SUGGESTIONS_BY_ROLE = {
   customer: [
     "Find hotels in Goa",
@@ -71,6 +76,46 @@ function createChatMessage(messagesElement, message, type) {
 }
 
 function createAssistantDataView(messagesElement, response) {
+  if (response && response.booking_summary) {
+    const summary = response.booking_summary;
+    const card = document.createElement("div");
+    const title = document.createElement("strong");
+    const details = document.createElement("span");
+    card.className = "ai-result-item ai-booking-summary";
+    title.textContent = `${summary.hotel_name || "Hotel"} | ${summary.room_type || "Room"}`;
+    details.textContent = `${summary.check_in || summary.check_in_date || ""} to ${summary.check_out || summary.check_out_date || ""} | ${summary.guest_count || summary.number_of_guests || 0} guest(s) | ${summary.nights || ""} night(s) | Rs. ${Math.round(summary.total_price || 0)}`;
+    card.appendChild(title);
+    card.appendChild(details);
+    messagesElement.appendChild(card);
+  }
+
+  if (Array.isArray(response && response.options) && response.options.length) {
+    const optionList = document.createElement("div");
+    optionList.className = "ai-result-list";
+    response.options.forEach(function (item, index) {
+      const row = document.createElement("button");
+      const title = document.createElement("strong");
+      const meta = document.createElement("span");
+      row.type = "button";
+      row.className = "ai-result-item";
+      title.textContent = `${index + 1}. ${item.room_type || item.name || "Option"}`;
+      meta.textContent = `${item.bed_type || ""} | capacity ${item.capacity || "-"} | Rs. ${Math.round(item.price_per_night || 0)} per night | total Rs. ${Math.round(item.total_price || 0)}`;
+      row.addEventListener("click", function () {
+        selectedChatRoomId = Number(item.id);
+        selectedChatRoomName = item.room_type || "Selected room";
+        row.setAttribute("aria-pressed", "true");
+      });
+      row.appendChild(title);
+      row.appendChild(meta);
+      optionList.appendChild(row);
+    });
+    messagesElement.appendChild(optionList);
+    messagesElement.scrollTop = messagesElement.scrollHeight;
+    if (response.data === null || response.data === undefined) {
+      return;
+    }
+  }
+
   if (!response || response.data === null || response.data === undefined) {
     return;
   }
@@ -194,7 +239,7 @@ function updateSelectedHotelContext() {
   context.textContent = selectedChatHotelName ? `Selected: ${selectedChatHotelName}` : "Hotel selected";
 }
 
-function createConfirmationPanel(messagesElement, response, onConfirm) {
+function createConfirmationPanel(messagesElement, response, onConfirm, onCancel) {
   if (response.type !== "confirmation_required" || !response.confirmation_token) {
     return;
   }
@@ -219,6 +264,9 @@ function createConfirmationPanel(messagesElement, response, onConfirm) {
 
   cancelButton.addEventListener("click", function () {
     panel.remove();
+    if (typeof onCancel === "function") {
+      onCancel();
+    }
   });
 
   panel.appendChild(confirmButton);
@@ -265,7 +313,14 @@ function currentChatHotelId() {
 async function sendGlobalChatMessage(question, history = []) {
   const baseUrl = typeof API_BASE_URL === "string" ? API_BASE_URL : "";
   const hotelId = currentChatHotelId();
-  const payload = hotelId ? { question, hotel_id: hotelId, history } : { question, history };
+  const context = {
+    session_id: chatSessionId,
+    hotel_id: hotelId || null,
+    hotel_name: selectedChatHotelName || null,
+    room_id: selectedChatRoomId || null,
+    room_name: selectedChatRoomName || null
+  };
+  const payload = hotelId ? { question, hotel_id: hotelId, history, context } : { question, history, context };
   const headers = {
     "Content-Type": "application/json"
   };
@@ -426,6 +481,24 @@ function createStayNestChatWidget() {
     window.speechSynthesis.speak(utterance);
   }
 
+  function buildSpokenAnswer(answer, response) {
+    if (!response || response.type !== "hotels" || !Array.isArray(response.data) || !response.data.length) {
+      return answer;
+    }
+
+    const hotelDetails = response.data.slice(0, 6).map(function (hotel, index) {
+      const details = [
+        hotel.city ? `in ${hotel.city}` : "",
+        hotel.star_rating ? `rated ${hotel.star_rating} star` : "",
+        hotel.min_price ? `starting from ${Math.round(hotel.min_price)} rupees per night` : ""
+      ].filter(Boolean).join(", ");
+
+      return `${index + 1}, ${hotel.name || "Hotel"}${details ? `, ${details}` : ""}.`;
+    }).join(" ");
+
+    return `${answer} Here are the hotel details. ${hotelDetails}`;
+  }
+
   // Existing text chatbot pipeline: every question still uses /ai/assistant once.
   async function submitChatQuestion(question, askedByVoice = false) {
     const trimmedQuestion = question.trim();
@@ -458,6 +531,8 @@ function createStayNestChatWidget() {
         } catch (error) {
           createChatMessage(messages, "Sorry, something went wrong.", "bot");
         }
+      }, function () {
+        submitChatQuestion("Cancel");
       });
       updateChatSuggestions(suggestions, data.suggestions, input);
       conversationHistory.push({ role: "user", content: trimmedQuestion });
@@ -466,7 +541,7 @@ function createStayNestChatWidget() {
         conversationHistory.splice(0, conversationHistory.length - 8);
       }
       if (askedByVoice) {
-        speakAnswer(answer);
+        speakAnswer(buildSpokenAnswer(answer, data));
       }
     } catch (error) {
       typingMessage.remove();
@@ -501,8 +576,8 @@ function createStayNestChatWidget() {
 
   if (recognition) {
     recognition.lang = "en-IN";
-    recognition.interimResults = false;
-    recognition.continuous = false;
+    recognition.interimResults = false; 
+    recognition.continuous = false; // handles one spoken request at a time, then stops automatically
     recognition.maxAlternatives = 1;
 
     recognition.onresult = function (event) {
