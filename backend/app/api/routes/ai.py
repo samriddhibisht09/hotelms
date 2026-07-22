@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+import logging
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel, Field
@@ -13,6 +14,7 @@ from backend.app.services.ai_agent import confirm_assistant_action, handle_assis
 from backend.app.services.travel_planner_service import generate_travel_plan
 
 router = APIRouter(prefix="/ai", tags=["AI"])
+logger = logging.getLogger(__name__)
 optional_security = HTTPBearer(auto_error=False)
 
 
@@ -58,6 +60,9 @@ def chat_with_ai(payload: AIChatRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Unexpected assistant error")
+        return AssistantResponse(type="action_error", message="I couldn't process that request right now. Please try again.")
 
     return {
         "question": payload.question,
@@ -84,6 +89,9 @@ def chat_with_assistant(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Unexpected assistant request failure")
+        return AssistantResponse(type="action_error", message="I couldn't process that request right now. Please try again.")
 
 
 @router.post("/assistant/confirm", response_model=AssistantResponse)
@@ -92,7 +100,11 @@ def confirm_assistant_write_action(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_current_user),
 ):
-    return confirm_assistant_action(db, payload.confirmation_token, current_user)
+    try:
+        return confirm_assistant_action(db, payload.confirmation_token, current_user)
+    except Exception:
+        logger.exception("Unexpected assistant confirmation failure")
+        return AssistantResponse(type="action_error", message="I couldn't complete that action. No booking was created.")
 
 
 @router.post("/travel-planner", response_model=TravelPlannerResponse)

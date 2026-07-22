@@ -118,6 +118,7 @@ class BookingCreate(BaseModel):
     check_out_date: date
     number_of_rooms: int
     number_of_guests: int
+    coupon_code: Optional[str] = None
 
 
 class BookingOut(BaseModel):

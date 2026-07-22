@@ -3,7 +3,7 @@ from functools import lru_cache  #remember result of the function so like reusei
 from sentence_transformers import SentenceTransformer
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=1) #these are files that are stored so it doesnt have to load the model again and again, it will just use the cached version of the model
 def get_embedding_model() -> SentenceTransformer:
     """Load the embedding model once, preferring the local cache when available."""
     try:

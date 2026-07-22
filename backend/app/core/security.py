@@ -14,7 +14,7 @@ from backend.app.schemas import UserOut
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = 30 #30 mins expiry 
 BCRYPT_MAX_PASSWORD_BYTES = 72
 
 security = HTTPBearer()

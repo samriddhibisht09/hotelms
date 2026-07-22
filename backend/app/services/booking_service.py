@@ -1,10 +1,10 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from backend.app.models import Booking, Hotel, Room, User
+from backend.app.models import Booking, Coupon, Hotel, Room, User
 from backend.app.schemas import BookingCreate
 
 
@@ -46,7 +46,21 @@ def validate_booking(db: Session, user: User, data: BookingCreate) -> tuple[Hote
     if data.number_of_rooms > available_room_count(db, room, data.check_in_date, data.check_out_date):
         raise HTTPException(status_code=409, detail="The requested room is no longer available for those dates")
 
-    total = room.price_per_night * data.number_of_rooms * nights
+    total = Decimal(room.price_per_night * data.number_of_rooms * nights)
+    if data.coupon_code:
+        coupon = db.query(Coupon).filter(Coupon.code == data.coupon_code.strip().upper()).first()
+        now = datetime.utcnow()
+        if not coupon or not coupon.is_active or not (coupon.valid_from <= now <= coupon.valid_to):
+            raise HTTPException(status_code=400, detail="Coupon is invalid or expired")
+        if total < coupon.min_booking_amount:
+            raise HTTPException(status_code=400, detail="Booking amount does not meet the coupon minimum")
+        if coupon.discount_type.lower() in {"percentage", "percent"}:
+            discount = total * coupon.discount_value / Decimal("100")
+        else:
+            discount = Decimal(coupon.discount_value)
+        if coupon.max_discount is not None:
+            discount = min(discount, Decimal(coupon.max_discount))
+        total = max(total - discount, Decimal("0"))
     return hotel, room, nights, Decimal(total)
 
 

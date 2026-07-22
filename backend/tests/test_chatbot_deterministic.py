@@ -38,6 +38,27 @@ class ChatbotDeterministicTests(unittest.TestCase):
         self.assertEqual(followup["intent"], "CANCEL_BOOKING")
         self.assertEqual(followup["entities"]["booking_id"], 12)
 
+    def test_requested_booking_phrases_are_structured(self):
+        booking = detect_intent("book a hotel for me under seven thousand")
+        self.assertEqual(booking["intent"], "BOOK_ROOM")
+        self.assertEqual(booking["entities"]["max_price"], 7000)
+        search = detect_intent("find a five-star hotel in Goa below 8000")
+        self.assertEqual(search["intent"], "SEARCH_HOTELS")
+        self.assertEqual(search["entities"], {"city": "Goa", "max_price": 8000, "star_rating": 5})
+        self.assertEqual(detect_intent("the second one")["entities"]["selection_index"], 2)
+        self.assertEqual(detect_intent("1")["entities"]["selection_index"], 1)
+        self.assertEqual(detect_intent("for two people")["entities"]["guest_count"], 2)
+
+    def test_anonymous_booking_asks_for_city_without_database_access(self):
+        key = assistant_state.state_key(None, "booking-city-test")
+        response = handle_assistant_message(
+            object(), "book a hotel for me under 7000", context={"session_id": "booking-city-test"}
+        )
+        self.assertEqual(response["type"], "form_required")
+        self.assertEqual(response["missing_fields"], ["city"])
+        self.assertEqual(assistant_state.get_action_state(key)["entities"]["max_price"], 7000)
+        assistant_state.clear_action_state(key)
+
     def test_policy_routes_to_unstructured_source(self):
         self.assertEqual(detect_intent("what is the cancellation policy?")["source"], "unstructured")
         self.assertEqual(detect_intent("does the hotel allow pets?")["intent"], "ASK_PET_POLICY")
@@ -48,6 +69,9 @@ class ChatbotDeterministicTests(unittest.TestCase):
         self.assertEqual(result["entities"]["check_in"], "2027-07-25")
         self.assertEqual(result["entities"]["check_out"], "2027-07-28")
         self.assertEqual(result["entities"]["guest_count"], 2)
+        ordinal = detect_intent("Book from 26th July 2027 to 29th July 2027 for two guests")
+        self.assertEqual(ordinal["entities"]["check_in"], "2027-07-26")
+        self.assertEqual(ordinal["entities"]["check_out"], "2027-07-29")
 
     def test_action_state_is_isolated_and_clearable(self):
         assistant_state.save_action_state("user:1", "BOOK_ROOM", {"hotel_id": 2}, ["check_in"])
@@ -59,7 +83,7 @@ class ChatbotDeterministicTests(unittest.TestCase):
         assistant_state.clear_action_state("user:2")
 
     def test_bare_guest_followup_is_collected(self):
-        key = "user:9001"
+        key = assistant_state.state_key(9001, "test")
         assistant_state.save_action_state(
             key,
             "BOOK_ROOM",

@@ -89,7 +89,7 @@ function createAssistantDataView(messagesElement, response) {
     messagesElement.appendChild(card);
   }
 
-  if (Array.isArray(response && response.options) && response.options.length) {
+  if (response && response.type === "room_list" && Array.isArray(response.options) && response.options.length) {
     const optionList = document.createElement("div");
     optionList.className = "ai-result-list";
     response.options.forEach(function (item, index) {
@@ -99,7 +99,10 @@ function createAssistantDataView(messagesElement, response) {
       row.type = "button";
       row.className = "ai-result-item";
       title.textContent = `${index + 1}. ${item.room_type || item.name || "Option"}`;
-      meta.textContent = `${item.bed_type || ""} | capacity ${item.capacity || "-"} | Rs. ${Math.round(item.price_per_night || 0)} per night | total Rs. ${Math.round(item.total_price || 0)}`;
+      const availabilityText = item.total_price != null
+        ? ` | total Rs. ${Math.round(item.total_price)}`
+        : " | availability checked after dates";
+      meta.textContent = `${item.bed_type || ""} | capacity ${item.capacity || "-"} | Rs. ${Math.round(item.price_per_night || 0)} per night${availabilityText}`;
       row.addEventListener("click", function () {
         selectedChatRoomId = Number(item.id);
         selectedChatRoomName = item.room_type || "Selected room";
@@ -111,9 +114,7 @@ function createAssistantDataView(messagesElement, response) {
     });
     messagesElement.appendChild(optionList);
     messagesElement.scrollTop = messagesElement.scrollHeight;
-    if (response.data === null || response.data === undefined) {
-      return;
-    }
+    return;
   }
 
   if (!response || response.data === null || response.data === undefined) {
@@ -168,7 +169,7 @@ function createAssistantDataView(messagesElement, response) {
         row.setAttribute("role", "button");
         row.addEventListener("click", function () {
           selectedChatHotelId = item.id;
-          selectedChatHotelName = item.name || "Selected hotel";
+          selectedChatHotelName = item.name || "";
           updateSelectedHotelContext();
         });
       }
@@ -217,7 +218,7 @@ function updateSelectedHotelFromResponse(response) {
 
   if (selectedId) {
     selectedChatHotelId = Number(selectedId);
-    selectedChatHotelName = selectedHotel.name || selectedChatHotelName || "Selected hotel";
+    selectedChatHotelName = selectedHotel.name || selectedChatHotelName || "";
     updateSelectedHotelContext();
   }
 }
@@ -230,8 +231,8 @@ function updateSelectedHotelContext() {
   }
 
   if (!selectedChatHotelId) {
-    context.hidden = true;
-    context.textContent = "";
+    context.hidden = false;
+    context.textContent = "No hotel selected";
     return;
   }
 
@@ -276,11 +277,10 @@ function createConfirmationPanel(messagesElement, response, onConfirm, onCancel)
 }
 
 function updateChatSuggestions(container, suggestions, input) {
+  container.innerHTML = "";
   if (!Array.isArray(suggestions) || !suggestions.length) {
     return;
   }
-
-  container.innerHTML = "";
   suggestions.slice(0, 4).forEach(function (question) {
     const button = document.createElement("button");
     button.type = "button";
@@ -330,17 +330,44 @@ async function sendGlobalChatMessage(question, history = []) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${baseUrl}/ai/assistant`, {
+  return requestAssistantJson(`${baseUrl}/ai/assistant`, {
     method: "POST",
     headers: headers,
     body: JSON.stringify(payload)
   });
+}
 
-  if (!response.ok) {
-    throw new Error("AI chat request failed");
+async function requestAssistantJson(url, options) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(function () { controller.abort(); }, 20000);
+  let response;
+  let responseText = "";
+  try {
+    response = await fetch(url, { ...options, signal: controller.signal });
+    responseText = await response.text();
+    let data;
+    try {
+      data = responseText ? JSON.parse(responseText) : {};
+    } catch (error) {
+      throw new Error("The server returned an invalid response.");
+    }
+    if (!response.ok) {
+      const detail = typeof data.detail === "string" ? data.detail : data.message;
+      const error = new Error(detail || `Assistant request failed (${response.status}).`);
+      error.status = response.status;
+      error.responseData = data;
+      throw error;
+    }
+    return data;
+  } catch (error) {
+    console.error("Assistant request failed", { status: response ? response.status : null, responseText, error });
+    if (error.name === "AbortError") {
+      throw new Error("The assistant request timed out. Please try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-
-  return response.json();
 }
 
 async function confirmAssistantAction(confirmationToken) {
@@ -354,17 +381,12 @@ async function confirmAssistantAction(confirmationToken) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${baseUrl}/ai/assistant/confirm`, {
+  return requestAssistantJson(`${baseUrl}/ai/assistant/confirm`, {
     method: "POST",
     headers: headers,
     body: JSON.stringify({ confirmation_token: confirmationToken })
   });
 
-  if (!response.ok) {
-    throw new Error("AI confirmation request failed");
-  }
-
-  return response.json();
 }
 
 function createStayNestChatWidget() {
@@ -436,6 +458,7 @@ function createStayNestChatWidget() {
   const recognition = SpeechRecognition ? new SpeechRecognition() : null;
   let recognitionState = "idle";
   let isSendingMessage = false;
+  updateSelectedHotelContext();
 
   function setVoiceState(state, message = "") {
     recognitionState = state;
@@ -500,7 +523,7 @@ function createStayNestChatWidget() {
   }
 
   // Existing text chatbot pipeline: every question still uses /ai/assistant once.
-  async function submitChatQuestion(question, askedByVoice = false) {
+  async function sendAssistantMessage(question, askedByVoice = false) {
     const trimmedQuestion = question.trim();
 
     if (!trimmedQuestion || isSendingMessage) {
@@ -529,10 +552,10 @@ function createStayNestChatWidget() {
           createChatMessage(messages, confirmation.message || "Action completed.", "bot");
           createAssistantDataView(messages, confirmation);
         } catch (error) {
-          createChatMessage(messages, "Sorry, something went wrong.", "bot");
+          createChatMessage(messages, error.message || "I could not complete that action. Please try again.", "bot");
         }
       }, function () {
-        submitChatQuestion("Cancel");
+        sendAssistantMessage("Cancel");
       });
       updateChatSuggestions(suggestions, data.suggestions, input);
       conversationHistory.push({ role: "user", content: trimmedQuestion });
@@ -545,7 +568,7 @@ function createStayNestChatWidget() {
       }
     } catch (error) {
       typingMessage.remove();
-      createChatMessage(messages, "Sorry, something went wrong.", "bot");
+      createChatMessage(messages, error.message || "I could not reach the assistant. Please try again.", "bot");
       if (askedByVoice) {
         voiceStatus.textContent = "Your question could not be processed. Please try again.";
       }
@@ -589,7 +612,7 @@ function createStayNestChatWidget() {
 
       input.value = transcript;
       setVoiceState("processing", "Processing...");
-      submitChatQuestion(transcript, true);
+      sendAssistantMessage(transcript, true);
     };
 
     recognition.onerror = function (event) {
@@ -652,7 +675,7 @@ function createStayNestChatWidget() {
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
-    submitChatQuestion(input.value, false);
+    sendAssistantMessage(input.value, false);
   });
 }
 

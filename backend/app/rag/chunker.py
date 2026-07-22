@@ -1,4 +1,4 @@
-import re
+import re #search, manipulate texts 
 
 
 def chunk_text(text: str, chunk_size: int = 900, overlap: int = 120) -> list[str]:
@@ -66,7 +66,7 @@ def chunk_text(text: str, chunk_size: int = 900, overlap: int = 120) -> list[str
                 for previous in reversed(current_units):
                     if carry and carry_length + len(previous) + 1 > overlap:
                         break
-                    carry.insert(0, previous)
+                    carry.insert(0, previous) #in this you insert the previous sentence at the beginning of the carry list, so that you can keep track of the sentences that you want to carry over to the next chunk alsdo 0 is starting of the list
                     carry_length += len(previous) + 1
                 current_units = carry + [unit]
             else:

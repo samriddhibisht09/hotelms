@@ -15,7 +15,7 @@ from backend.app.rag.rag_service import get_rag_answer
 from backend.app.schemas import BookingCreate, ReviewCreate
 from backend.app.services.assistant_confirmation import consume_confirmation, create_confirmation
 from backend.app.services.assistant_actions import ACTION_HANDLERS
-from backend.app.services.assistant_state import clear_action_state, get_action_state, state_key
+from backend.app.services.assistant_state import clear_action_state, get_action_state, save_action_state, state_key
 from backend.app.services.booking_service import create_booking_record
 from backend.app.services.groq_service import ask_groq
 from backend.app.services.intent_detector import detect_intent, extract_entities
@@ -961,7 +961,14 @@ def handle_assistant_message(
         }
 
     active_state = get_action_state(conversation_key)
-    if compact_message in {"confirm booking", "confirm review"} and active_state and active_state.get("entities", {}).get("pending_token"):
+    if not active_state and current_user and context.get("session_id"):
+        anonymous_key = state_key(None, context.get("session_id"))
+        anonymous_state = get_action_state(anonymous_key)
+        if anonymous_state:
+            save_action_state(conversation_key, anonymous_state["intent"], anonymous_state.get("entities", {}), anonymous_state.get("missing_fields", []))
+            clear_action_state(anonymous_key)
+            active_state = get_action_state(conversation_key)
+    if compact_message in {"confirm", "confirm booking", "yes book it", "proceed", "complete booking", "confirm review"} and active_state and active_state.get("entities", {}).get("pending_token"):
         return confirm_assistant_action(db, active_state["entities"]["pending_token"], current_user)
 
     if active_state and active_state.get("intent") in ACTION_HANDLERS:
@@ -1127,7 +1134,7 @@ def confirm_assistant_action(db: Session, token: str, current_user: User | None)
             return _response("action_error", str(exc.detail))
         return _response("action_success", result.get("message", "Booking cancelled successfully."))
 
-    if pending["action"] == "BOOK_ROOM":
+    if pending["action"] in {"BOOK_ROOM", "CREATE_BOOKING"}:
         try:
             booking_data = BookingCreate.model_validate(pending["parameters"])
             booking = create_booking_record(db, current_user, booking_data)
@@ -1139,7 +1146,7 @@ def confirm_assistant_action(db: Session, token: str, current_user: User | None)
                 "intent": "BOOK_ROOM",
                 "status": "error",
             }
-        clear_action_state(state_key(current_user.id, None))
+        clear_action_state(pending.get("conversation_key") or state_key(current_user.id, None))
         summary = _booking_summary(booking)
         logger.info("assistant action_completed intent=BOOK_ROOM user_id=%s booking_id=%s", current_user.id, booking.id)
         return {

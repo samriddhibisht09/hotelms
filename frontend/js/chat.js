@@ -24,21 +24,29 @@ function appendChatMessage(message, type) {
   return messageElement;
 }
 
-async function sendAiChatMessage(question) {
+async function sendAssistantMessage(question) {
   const baseUrl = typeof API_BASE_URL === "string" ? API_BASE_URL : "";
-  const response = await fetch(`${baseUrl}/ai/chat`, {
+  const headers = { "Content-Type": "application/json" };
+  const token = typeof getToken === "function" ? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`${baseUrl}/ai/assistant`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ question })
+    headers,
+    body: JSON.stringify({ question, context: { session_id: sessionStorage.getItem("staynest-chat-session") || "legacy-chat" } })
   });
-
-  if (!response.ok) {
-    throw new Error("AI chat request failed");
+  const responseText = await response.text();
+  let data;
+  try { data = responseText ? JSON.parse(responseText) : {}; }
+  catch (error) {
+    console.error("Assistant request failed", { status: response.status, responseText, error });
+    throw new Error("The server returned an invalid response.");
   }
-
-  return response.json();
+  if (!response.ok) {
+    const error = new Error(data.detail || data.message || `Assistant request failed (${response.status}).`);
+    console.error("Assistant request failed", { status: response.status, responseText, error });
+    throw error;
+  }
+  return data;
 }
 
 if (aiChatForm && aiChatInput && aiChatMessages && aiChatSend) {
@@ -65,12 +73,12 @@ if (aiChatForm && aiChatInput && aiChatMessages && aiChatSend) {
     const typingMessage = appendChatMessage("StayNest AI is typing...", "typing");
 
     try {
-      const data = await sendAiChatMessage(question);
+      const data = await sendAssistantMessage(question);
       typingMessage.remove();
-      appendChatMessage(data.answer || "Sorry, something went wrong.", "bot");
+      appendChatMessage(data.message || data.answer || "I could not process that response.", "bot");
     } catch (error) {
       typingMessage.remove();
-      appendChatMessage("Sorry, something went wrong.", "bot");
+      appendChatMessage(error.message || "I could not reach the assistant. Please try again.", "bot");
     } finally {
       aiChatSend.disabled = false;
       aiChatInput.focus();

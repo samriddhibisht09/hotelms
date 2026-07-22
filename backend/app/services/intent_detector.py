@@ -87,10 +87,12 @@ ALLOWED_INTENTS = {
     "OWNER_HOTEL_BOOKINGS",
     "OWNER_REVENUE_SUMMARY",
     "SELECT_HOTEL",
+    "SELECT_ROOM",
     "HOTEL_DETAILS",
     "HOTEL_AMENITIES",
     "SHOW_ROOMS",
     "BOOK_ROOM",
+    "CONFIRM_BOOKING",
     "ADD_REVIEW",
     "APPLY_COUPON",
     "CANCEL_BOOKING",
@@ -188,16 +190,33 @@ def _extract_basic_entities(message: str) -> dict[str, Any]:
     if booking_match:
         entities["booking_id"] = int(booking_match.group(1))
 
+    number_words = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+    spoken = lowered
+    for word, value in number_words.items():
+        spoken = re.sub(rf"\b{word}\s+thousand\b", str(value * 1000), spoken)
     budget_match = re.search(
         r"(?:under|below|less than|upto|up to|max(?:imum)?)\s*(?:rs\.?|inr)?\s*([0-9,]+)",
-        lowered,
+        spoken,
     )
     if budget_match:
         entities["max_price"] = int(budget_match.group(1).replace(",", ""))
 
-    star_match = re.search(r"\b([1-5])\s*-?\s*(?:star|stars|starred)\b", lowered)
+    star_match = re.search(r"\b([1-5])\s*-?\s*(?:star|stars|starred)\b", spoken)
+    if not star_match:
+        star_match = re.search(r"\b(one|two|three|four|five)\s*-?\s*(?:star|stars|starred)\b", spoken)
     if star_match:
-        entities["star_rating"] = int(star_match.group(1))
+        entities["star_rating"] = int(star_match.group(1)) if star_match.group(1).isdigit() else number_words[star_match.group(1)]
+
+    selection = re.search(r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|[1-8](?:st|nd|rd|th)?)\s+(?:one|option|hotel|room)\b", lowered)
+    if selection:
+        values = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8}
+        entities["selection_index"] = values.get(selection.group(1), int(re.sub(r"\D", "", selection.group(1))) if re.search(r"\d", selection.group(1)) else 1)
+    elif re.fullmatch(r"\s*[1-8]\s*", lowered):
+        entities["selection_index"] = int(lowered.strip())
+
+    room_count = re.search(r"\b(\d+)\s+rooms?\b", lowered)
+    if room_count:
+        entities["number_of_rooms"] = int(room_count.group(1))
 
     hotel_match = re.search(r"\b(?:hotel named|hotel called|at)\s+([a-z0-9][a-z0-9 '&.-]{2,})", lowered)
     if hotel_match and "city" not in entities:
@@ -238,7 +257,7 @@ def _extract_basic_entities(message: str) -> dict[str, Any]:
         except ValueError:
             pass
     month_dates = re.findall(
-        r"\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(20\d{2}))?\b",
+        r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(20\d{2}))?\b",
         lowered,
     )
     for day_text, month_text, year_text in month_dates[:2]:
@@ -288,6 +307,14 @@ def _rule_based_detection(message: str, role: str = "anonymous") -> dict[str, An
 
     if compact in {"ok", "okay", "thanks", "thank you", "great", "cool", "got it", "fine", "yes", "no", "bye"}:
         return {"intent": "ACKNOWLEDGEMENT", "source": "conversational", "entities": entities, "confidence": 0.98}
+
+    if compact in {"confirm", "confirm booking", "yes book it", "proceed", "complete booking"}:
+        return {"intent": "CONFIRM_BOOKING", "source": "structured", "entities": entities, "confidence": 0.99}
+
+    if "selection_index" in entities and re.search(r"\b(?:room|deluxe|suite|standard)\b", lowered):
+        return {"intent": "SELECT_ROOM", "source": "structured", "entities": entities, "confidence": 0.96}
+    if "selection_index" in entities:
+        return {"intent": "SELECT_HOTEL", "source": "structured", "entities": entities, "confidence": 0.96}
 
     if compact in {"how are you", "what can you do", "who are you"}:
         return {"intent": "SMALL_TALK", "source": "conversational", "entities": entities, "confidence": 0.9}

@@ -2,10 +2,12 @@ import logging
 import re
 from datetime import date
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Callable
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from backend.app.models import Booking, Coupon, Hotel, Review, Room, User
 from backend.app.schemas import BookingCreate, ReviewCreate
@@ -35,9 +37,9 @@ def action_response(message: str, intent: str, status: str, **kwargs: Any) -> di
     return response
 
 
-def _room_option(db: Session, room: Room, check_in: date, check_out: date, guests: int) -> dict[str, Any]:
+def _room_option(db: Session, room: Room, check_in: date, check_out: date, guests: int, requested_rooms: int = 1) -> dict[str, Any]:
     nights = (check_out - check_in).days
-    rooms_needed = max(1, (guests + room.capacity - 1) // room.capacity)
+    rooms_needed = max(requested_rooms, (guests + room.capacity - 1) // room.capacity)
     return {
         "id": room.id,
         "hotel_id": room.hotel_id,
@@ -59,17 +61,26 @@ def handle_book_room(
     state_key: str,
     message: str,
 ) -> dict[str, Any]:
-    if not user:
-        return action_response("Please log in before booking a room.", "BOOK_ROOM", "error", type="auth_required")
-    if user.role != "customer":
+    if user and user.role != "customer":
         return action_response("Only customer accounts can book rooms.", "BOOK_ROOM", "error", type="permission_denied")
 
     state = get_action_state(state_key)
     collected = dict(state.get("entities", {})) if state and state.get("intent") == "BOOK_ROOM" else {}
     collected.update({key: value for key, value in entities.items() if value is not None})
 
-    if not collected.get("hotel_id"):
-        hotel_name_reply = str(collected.get("hotel_name") or message).strip()
+    # A numbered follow-up can only select from the latest options saved by us.
+    selection_index = entities.get("selection_index")
+    if selection_index:
+        index = int(selection_index) - 1
+        option_key = "room_options" if collected.get("hotel_id") and collected.get("room_options") else "hotel_options"
+        options = collected.get(option_key, [])
+        if 0 <= index < len(options):
+            collected["room_id" if option_key == "room_options" else "hotel_id"] = options[index]
+        else:
+            return action_response("Please choose one of the options I most recently showed.", "BOOK_ROOM", "needs_selection", type="form_required")
+
+    if not collected.get("hotel_id") and collected.get("hotel_name"):
+        hotel_name_reply = str(collected["hotel_name"]).strip()
         exact_hotel = db.query(Hotel).filter(
             Hotel.name.ilike(hotel_name_reply),
             Hotel.is_active.is_(True),
@@ -84,18 +95,77 @@ def handle_book_room(
     elif re.search(r"\b(?:second|2nd)\b", lowered) and len(collected.get("room_options", [])) > 1:
         collected["room_id"] = collected["room_options"][1]
 
-    required = ["hotel_id", "check_in", "check_out", "guest_count"]
+    if not collected.get("city") and not collected.get("hotel_id") and not collected.get("hotel_name"):
+        save_action_state(state_key, "BOOK_ROOM", collected, ["city"])
+        return action_response(
+            "I can help with that. Which city would you like to stay in?",
+            "BOOK_ROOM", "needs_input", type="form_required", missing_fields=["city"],
+            data={"missing_fields": ["city"], "booking_state": collected},
+            suggestions=["Goa", "Delhi", "Mumbai", "Bangalore"],
+        )
+
+    # Search by structured hotel filters and keep the exact result order for follow-ups.
+    if not collected.get("hotel_id"):
+        min_prices = (
+            db.query(Room.hotel_id.label("hotel_id"), func.min(Room.price_per_night).label("min_price"))
+            .filter(Room.is_active.is_(True)).group_by(Room.hotel_id).subquery()
+        )
+        query = db.query(Hotel, min_prices.c.min_price).join(min_prices, min_prices.c.hotel_id == Hotel.id).filter(Hotel.is_active.is_(True))
+        if collected.get("city"):
+            query = query.filter(Hotel.city.ilike(f"%{collected['city']}%"))
+        if collected.get("star_rating"):
+            query = query.filter(Hotel.star_rating == int(collected["star_rating"]))
+        if collected.get("max_price"):
+            query = query.filter(min_prices.c.min_price <= collected["max_price"])
+        rows = query.order_by(min_prices.c.min_price, Hotel.name).limit(8).all()
+        hotels = [{"id": hotel.id, "name": hotel.name, "city": hotel.city, "star_rating": hotel.star_rating,
+                   "hotel_type": hotel.hotel_type, "min_price": float(min_price),
+                   "available_room_count": sum(room.total_rooms for room in hotel.rooms if room.is_active)}
+                  for hotel, min_price in rows]
+        if not hotels:
+            save_action_state(state_key, "BOOK_ROOM", collected, ["hotel_id"])
+            return action_response("I couldn't find an active hotel matching those filters. Try another city or budget.", "BOOK_ROOM", "error", type="action_error")
+        collected["hotel_options"] = [hotel["id"] for hotel in hotels]
+        save_action_state(state_key, "BOOK_ROOM", collected, ["hotel_id"])
+        return action_response(f"I found {len(hotels)} matching hotel(s). Which one would you like?", "BOOK_ROOM", "needs_selection",
+                               type="hotels", data=hotels, options=hotels, missing_fields=["hotel_id"])
+
+    hotel = db.query(Hotel).filter(Hotel.id == int(collected["hotel_id"]), Hotel.is_active.is_(True)).first()
+    if not hotel:
+        collected.pop("hotel_id", None)
+        save_action_state(state_key, "BOOK_ROOM", collected, ["hotel_id"])
+        return action_response("That hotel is no longer available. Please choose another hotel.", "BOOK_ROOM", "error", type="action_error")
+
+    # Show rooms before asking dates; live availability is checked once dates exist.
+    rooms = db.query(Room).filter(Room.hotel_id == hotel.id, Room.is_active.is_(True)).order_by(Room.price_per_night, Room.id).all()
+    if not collected.get("room_id"):
+        named_room = next((room for room in rooms if room.room_type.lower() in lowered), None)
+        if named_room:
+            collected["room_id"] = named_room.id
+    if not collected.get("room_id"):
+        room_options = [{"id": room.id, "hotel_id": hotel.id, "room_type": room.room_type, "bed_type": room.bed_type,
+                         "capacity": room.capacity, "price_per_night": float(room.price_per_night),
+                         "total_rooms": room.total_rooms, "availability_pending_dates": True} for room in rooms]
+        collected["room_options"] = [room.id for room in rooms]
+        collected["hotel_name"] = hotel.name
+        save_action_state(state_key, "BOOK_ROOM", collected, ["room_id"])
+        return action_response(f"Here are the active rooms at {hotel.name}. Final availability will be checked after you enter dates.",
+                               "BOOK_ROOM", "needs_selection", type="room_list", data=room_options,
+                               options=room_options, missing_fields=["room_id"])
+
+    required = ["check_in", "check_out", "guest_count", "number_of_rooms"]
+    collected.setdefault("number_of_rooms", 1)
     missing = [field for field in required if not collected.get(field)]
     if missing:
         save_action_state(state_key, "BOOK_ROOM", collected, missing)
         prompts = {
-            "hotel_id": "Which hotel would you like to book?",
-            "check_in": "What is your check-in date? You can say 2026-07-25 or 25 July 2026.",
-            "check_out": "What is your check-out date?",
+            "check_in": "What dates would you like? Enter any future check-in date, or both dates together—for example, 12 August to 15 August.",
+            "check_out": "What check-out date would you like? Enter any date after your check-in date.",
             "guest_count": "How many guests will stay?",
         }
-        logger.info("assistant action intent=BOOK_ROOM user_id=%s missing_fields=%s", user.id, missing)
-        return action_response(prompts[missing[0]], "BOOK_ROOM", "needs_input", missing_fields=missing)
+        logger.info("assistant action intent=BOOK_ROOM user_id=%s missing_fields=%s", user.id if user else None, missing)
+        return action_response(prompts[missing[0]], "BOOK_ROOM", "needs_input", type="form_required", missing_fields=missing,
+                               data={"missing_fields": missing, "booking_state": collected})
 
     try:
         check_in = date.fromisoformat(str(collected["check_in"]))
@@ -103,64 +173,52 @@ def handle_book_room(
         guests = int(collected["guest_count"])
     except (TypeError, ValueError):
         save_action_state(state_key, "BOOK_ROOM", collected, ["check_in", "check_out", "guest_count"])
-        return action_response("Please provide valid dates and a positive guest count.", "BOOK_ROOM", "needs_input", missing_fields=["check_in", "check_out", "guest_count"])
+        return action_response("Please provide valid dates and a positive guest count.", "BOOK_ROOM", "needs_input", type="form_required", missing_fields=["check_in", "check_out", "guest_count"])
 
     if check_in < date.today():
-        return action_response("Check-in cannot be in the past. What new check-in date would you like?", "BOOK_ROOM", "needs_input", missing_fields=["check_in"])
+        return action_response("Check-in cannot be in the past. What new check-in date would you like?", "BOOK_ROOM", "needs_input", type="form_required", missing_fields=["check_in"])
     if check_out <= check_in:
-        return action_response("Check-out must be after check-in. What new check-out date would you like?", "BOOK_ROOM", "needs_input", missing_fields=["check_out"])
+        return action_response("Check-out must be after check-in. What new check-out date would you like?", "BOOK_ROOM", "needs_input", type="form_required", missing_fields=["check_out"])
     if guests <= 0:
-        return action_response("Guest count must be positive. How many guests will stay?", "BOOK_ROOM", "needs_input", missing_fields=["guest_count"])
+        return action_response("Guest count must be positive. How many guests will stay?", "BOOK_ROOM", "needs_input", type="form_required", missing_fields=["guest_count"])
 
-    hotel = db.query(Hotel).filter(Hotel.id == int(collected["hotel_id"]), Hotel.is_active.is_(True)).first()
-    if not hotel:
-        clear_action_state(state_key)
-        return action_response("I could not find that hotel.", "BOOK_ROOM", "error")
-
-    rooms = db.query(Room).filter(Room.hotel_id == hotel.id, Room.is_active.is_(True)).order_by(Room.price_per_night, Room.id).all()
     options = [
-        _room_option(db, room, check_in, check_out, guests)
+        _room_option(db, room, check_in, check_out, guests, int(collected.get("number_of_rooms", 1)))
         for room in rooms
         if room.capacity > 0
     ]
     options = [option for option in options if option["available_for_dates"] >= option["number_of_rooms"]]
     if not options:
         save_action_state(state_key, "BOOK_ROOM", collected, ["check_in", "check_out"])
-        return action_response("No rooms are available for those dates and guest count. Please choose different dates.", "BOOK_ROOM", "needs_input", missing_fields=["check_in", "check_out"])
-
-    if not collected.get("room_id"):
-        collected["room_options"] = [option["id"] for option in options]
-        save_action_state(state_key, "BOOK_ROOM", collected, ["room_id"])
-        return action_response(
-            f"Please choose an available room at {hotel.name}.",
-            "BOOK_ROOM",
-            "needs_selection",
-            missing_fields=["room_id"],
-            options=options,
-        )
+        return action_response("No rooms are available for those dates and guest count. Please choose different dates.", "BOOK_ROOM", "error", type="action_error", missing_fields=["check_in", "check_out"])
 
     selected = next((option for option in options if option["id"] == int(collected["room_id"])), None)
     if not selected:
         collected.pop("room_id", None)
         save_action_state(state_key, "BOOK_ROOM", collected, ["room_id"])
-        return action_response("That room is not available for these dates. Please choose another room.", "BOOK_ROOM", "needs_selection", missing_fields=["room_id"], options=options)
+        return action_response("That room is not available for these dates. Please choose another room.", "BOOK_ROOM", "needs_selection", type="room_list", missing_fields=["room_id"], data=options, options=options)
 
     booking_data = BookingCreate(
         hotel_id=hotel.id,
         room_id=selected["id"],
         check_in_date=check_in,
         check_out_date=check_out,
-        number_of_rooms=selected["number_of_rooms"],
+        number_of_rooms=int(collected.get("number_of_rooms", 1)),
         number_of_guests=guests,
+        coupon_code=collected.get("coupon_code"),
     )
+    if not user:
+        save_action_state(state_key, "BOOK_ROOM", collected, [])
+        return action_response("Please log in before confirming the booking. I have kept your selected hotel and room.",
+                               "BOOK_ROOM", "error", type="auth_required", data={"booking_state": collected})
     try:
-        validate_booking(db, user, booking_data)
+        _validated_hotel, _validated_room, _nights, final_total = validate_booking(db, user, booking_data)
     except HTTPException as exc:
         logger.info("assistant action validation_failed intent=BOOK_ROOM user_id=%s detail=%s", user.id, exc.detail)
-        return action_response(str(exc.detail), "BOOK_ROOM", "error")
+        return action_response(str(exc.detail), "BOOK_ROOM", "error", type="action_error")
 
     parameters = booking_data.model_dump(mode="json")
-    token = create_confirmation(user.id, "BOOK_ROOM", parameters)
+    token = create_confirmation(user.id, "CREATE_BOOKING", parameters, conversation_key=state_key)
     collected["pending_token"] = token
     summary = {
         "hotel_id": hotel.id,
@@ -171,10 +229,13 @@ def handle_book_room(
         "check_in": check_in.isoformat(),
         "check_out": check_out.isoformat(),
         "guest_count": guests,
-        "number_of_rooms": selected["number_of_rooms"],
+        "number_of_rooms": booking_data.number_of_rooms,
         "nights": selected["nights"],
         "price_per_night": selected["price_per_night"],
-        "total_price": selected["total_price"],
+        "subtotal": selected["total_price"],
+        "discount": float(Decimal(str(selected["total_price"])) - final_total),
+        "total_price": float(final_total),
+        "coupon_code": booking_data.coupon_code,
     }
     save_action_state(state_key, "BOOK_ROOM", collected, [])
     logger.info("assistant confirmation_created intent=BOOK_ROOM user_id=%s hotel_id=%s room_id=%s", user.id, hotel.id, selected["id"])
@@ -185,7 +246,7 @@ def handle_book_room(
         type="confirmation_required",
         booking_summary=summary,
         data=summary,
-        pending_action={"action": "BOOK_ROOM"},
+        pending_action={"action": "CREATE_BOOKING", "parameters": parameters},
         action_token=token,
     )
 

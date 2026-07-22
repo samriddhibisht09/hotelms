@@ -3,13 +3,14 @@ from threading import Lock
 from typing import Any
 
 
-STATE_TTL_MINUTES = 15
-_STATES: dict[str, dict[str, Any]] = {}
+STATE_TTL_MINUTES = 25
+_STATES: dict[str, dict[str, Any]] = {} #states is like the cupboard that stores the current state of the assistant for each user and session, it is a dictionary where the key is a string that represents the user and session, and the value is another dictionary that contains the intent, entities, missing fields, and expiration time of the state
 _LOCK = Lock()
 
 
 def state_key(user_id: int | None, session_id: str | None) -> str:
-    return f"user:{user_id}" if user_id is not None else f"anonymous:{session_id or 'none'}"
+    session = session_id or "default"
+    return f"user:{user_id}:session:{session}" if user_id is not None else f"anonymous:{session}"
 
 
 def get_action_state(key: str) -> dict[str, Any] | None:
@@ -37,4 +38,6 @@ def save_action_state(key: str, intent: str, entities: dict[str, Any], missing_f
 
 def clear_action_state(key: str) -> None:
     with _LOCK:
-        _STATES.pop(key, None)
+        _STATES.pop(key, None) #pop removes the key from the dictionary and returns its value, if the key is not found, it returns None
+
+#confirmation key is the key used to confirm and connect the the user chatbot questions
